@@ -57,6 +57,13 @@ class Settings:
     cache_ttl: int = _int("CACHE_TTL_SECONDS", 120)
     history_interval: float = _float("HISTORY_INTERVAL_SECONDS", 60.0)
 
+    # -- Raw feed archive (M3b) ------------------------------------------
+    # Append-only, gzip-compressed snapshots of the collector payload, one file per
+    # changed poll. Stored under backend/data/raw/<source>/<YYYY-MM-DD>/.
+    raw_root: str = _str("RAW_ROOT", "data/raw")            # relative to backend/
+    raw_max_mb_per_day: float = _float("RAW_MAX_MB_PER_DAY", 100.0)
+    raw_min_interval: float = _float("RAW_MIN_INTERVAL", 60.0)   # seconds between stored polls
+
     # -- Pricing model ----------------------------------------------------
     # These are assumptions, not market facts: set them to what you consider appropriate.
     risk_free_rate: float = _float("RISK_FREE_RATE", 0.30)        # annual, 0.30 = 30 %
