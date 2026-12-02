@@ -8,11 +8,14 @@ quotes     time series of prices / open interest / IV. A row is written only whe
 """
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, create_engine, func, insert, inspect, select
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, create_engine, func, insert, inspect, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
+
+log = logging.getLogger("database")
 
 
 class Base(DeclarativeBase):
@@ -47,6 +50,36 @@ class Quote(Base):
     open_interest: Mapped[int | None] = mapped_column(Integer, nullable=True)
     iv: Mapped[float | None] = mapped_column(Float, nullable=True)
     delta: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # --- M3c: price provenance / model audit ---------------------------------
+    price_source: Mapped[str | None] = mapped_column(String(16), nullable=True)   # mid | last | close
+    price_used: Mapped[float | None] = mapped_column(Float, nullable=True)        # premium that fed the IV solver
+    traded: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # volume > 0 in this session
+    spread_rel: Mapped[float | None] = mapped_column(Float, nullable=True)        # (ask-bid)/mid
+    params_id: Mapped[int | None] = mapped_column(ForeignKey("model_params.id"), nullable=True)  # priced with which params
+
+
+class ModelParams(Base):
+    """Pricing parameters used for one or more quotes — audit trail (M3c).
+
+    Every row stores the full pricing configuration so a quote can later be
+    attributed to the exact model configuration that produced it. Legacy quote
+    rows (written before M3c) keep ``params_id = NULL`` and are never attributed
+    to the current parameters.
+    """
+
+    __tablename__ = "model_params"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    label: Mapped[str | None] = mapped_column(String(64), nullable=True)  # user-provided tag
+    risk_free_rate: Mapped[float] = mapped_column(Float, nullable=False)
+    dividend_yield: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    day_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    iv_price_source: Mapped[str] = mapped_column(String(16), nullable=False)
+    underlying_price_source: Mapped[str] = mapped_column(String(16), nullable=False)
+    atm_band: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class Meta(Base):
@@ -58,7 +91,7 @@ class Meta(Base):
     value: Mapped[str] = mapped_column(String(255), nullable=False)
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 KNOWN_SOURCES = frozenset({"live", "demo", "replay"})  # replay arrives in M6
 
 
@@ -86,6 +119,43 @@ class Database:
     def create_schema(self) -> None:
         """Create the tables that are missing. Only after ensure_source() accepted the database."""
         Base.metadata.create_all(self.engine)
+
+    def _column_exists(self, table: str, column: str) -> bool:
+        return column in {col["name"] for col in inspect(self.engine).get_columns(table)}
+
+    def _migrate_to_v2(self) -> None:
+        """
+        Migrate schema_version 1 -> 2 (M3c).
+
+        SQLite and PostgreSQL both support ALTER TABLE ADD COLUMN. Existing quote
+        rows get NULL for every new column, so legacy rows keep params_id = NULL
+        and are never attributed to current model parameters.
+        """
+        log.warning(
+            "MIGRATION v1 -> v2: database %s will be altered (new columns on quotes, "
+            "new table model_params). Back it up before continuing.",
+            self.engine.url,
+        )
+        # 1. non-foreign-key columns on quotes (model_params does not exist yet)
+        with Session(self.engine) as session, session.begin():
+            for name, ddl in (
+                ("price_source", "VARCHAR(16)"),
+                ("price_used", "FLOAT"),
+                ("traded", "BOOLEAN DEFAULT FALSE"),
+                ("spread_rel", "FLOAT"),
+            ):
+                if not self._column_exists("quotes", name):
+                    session.execute(text(f'ALTER TABLE quotes ADD COLUMN "{name}" {ddl}'))
+
+        # 2. create model_params (and any other still-missing tables)
+        self.create_schema()
+
+        # 3. params_id with FK to model_params (table now exists)
+        with Session(self.engine) as session, session.begin():
+            if not self._column_exists("quotes", "params_id"):
+                session.execute(
+                    text('ALTER TABLE quotes ADD COLUMN "params_id" INTEGER REFERENCES model_params(id)')
+                )
 
     def get_meta(self, key: str) -> str | None:
         if not self.has_table(Meta.__tablename__):
@@ -142,6 +212,9 @@ class Database:
                 "tools/label_db.py."
             )
         version = self.get_meta("schema_version")
+        if version == "1":
+            self._migrate_to_v2()
+            version = "2"
         if version is not None and version != str(SCHEMA_VERSION):
             raise SourceMismatchError(
                 f"database {self.engine.url} has schema_version={version!r} but this code expects "
@@ -149,6 +222,10 @@ class Database:
             )
         self.create_schema()  # accepted: tables added by a later migration may be missing
         if version is None:
+            with Session(self.engine) as session, session.begin():
+                session.merge(Meta(key="source", value=source))
+                session.merge(Meta(key="schema_version", value=str(SCHEMA_VERSION)))
+        elif version == "2":
             with Session(self.engine) as session, session.begin():
                 session.merge(Meta(key="schema_version", value=str(SCHEMA_VERSION)))
 
@@ -192,6 +269,11 @@ class Database:
                     "open_interest": c["open_interest"],
                     "iv": c["iv"],
                     "delta": c["delta"],
+                    "price_source": c.get("price_source"),
+                    "price_used": c.get("price_used"),
+                    "traded": c.get("traded", False),
+                    "spread_rel": c.get("spread_rel"),
+                    "params_id": None,  # attributed later; legacy and new rows start as NULL
                 }
             )
 
@@ -223,6 +305,11 @@ class Database:
                 "open_interest": row.open_interest,
                 "iv": row.iv,
                 "delta": row.delta,
+                "price_source": row.price_source,
+                "price_used": row.price_used,
+                "traded": row.traded,
+                "spread_rel": row.spread_rel,
+                "params_id": row.params_id,
             }
             for row in reversed(rows)
         ]
