@@ -70,6 +70,11 @@ class Settings:
     spread_wide: float = _float("SPREAD_WIDE", 0.05)          # 5 % relative spread (ask-bid)/mid
     price_floor: float = _float("PRICE_FLOOR", 100.0)         # Rials; price <= this counts as near floor
 
+    # -- Liquidity analytics (M4) ----------------------------------------
+    # Thresholds come ONLY from config - placeholders to confirm from real data.
+    liq_min_volume: int = _int("LIQ_MIN_VOLUME", 1)           # min session volume to count a contract as liquid
+    liq_max_spread: float = _float("LIQ_MAX_SPREAD", 0.10)    # max relative spread to count as tight market
+
     # -- Pricing model ----------------------------------------------------
     # These are assumptions, not market facts: set them to what you consider appropriate.
     risk_free_rate: float = _float("RISK_FREE_RATE", 0.30)        # annual, 0.30 = 30 %
