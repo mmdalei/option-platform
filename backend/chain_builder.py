@@ -201,7 +201,7 @@ def build_market(snapshot: MarketSnapshot, params: PricingParams, today: date | 
                 totals[code]["total_value"] += quote.value or 0.0
                 contracts.append(
                     {
-                        **{k: leg[k] for k in ("ins_code", "symbol", "last", "bid", "ask", "volume", "open_interest", "iv", "delta")},
+                        **{k: leg[k] for k in ("ins_code", "symbol", "last", "bid", "ask", "volume", "open_interest", "iv", "delta", "price_source", "price_used", "traded", "spread_rel")},
                         "name": quote.name,
                         "option_type": quote.option_type,
                         "underlying_code": code,
