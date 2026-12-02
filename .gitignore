@@ -29,3 +29,6 @@ backend/venv/
 
 # TSETMC probe artifacts
 backend/samples/
+
+# M3b raw feed archive (runtime data, never committed)
+backend/data/raw/
