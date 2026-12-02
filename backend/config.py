@@ -64,6 +64,12 @@ class Settings:
     raw_max_mb_per_day: float = _float("RAW_MAX_MB_PER_DAY", 100.0)
     raw_min_interval: float = _float("RAW_MIN_INTERVAL", 60.0)   # seconds between stored polls
 
+    # -- Quality flags (M2c-3) ------------------------------------------
+    # Thresholds come ONLY from config - never as literals in code.
+    # These are placeholders; the user must confirm real values from market data.
+    spread_wide: float = _float("SPREAD_WIDE", 0.05)          # 5 % relative spread (ask-bid)/mid
+    price_floor: float = _float("PRICE_FLOOR", 100.0)         # Rials; price <= this counts as near floor
+
     # -- Pricing model ----------------------------------------------------
     # These are assumptions, not market facts: set them to what you consider appropriate.
     risk_free_rate: float = _float("RISK_FREE_RATE", 0.30)        # annual, 0.30 = 30 %

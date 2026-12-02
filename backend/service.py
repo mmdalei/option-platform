@@ -84,6 +84,8 @@ class MarketService:
             iv_price_source=settings.iv_price_source,
             underlying_price_source=settings.underlying_price_source,
             atm_band=settings.atm_band,
+            spread_wide=settings.spread_wide,
+            price_floor=settings.price_floor,
         )
         self.contract_count = 0
         self._task: asyncio.Task | None = None
@@ -148,6 +150,8 @@ class MarketService:
         if snapshot.raw is not None:  # M3b: archive the raw feed when it changed
             self.raw_store.maybe_store(snapshot.raw, snapshot.fetched_at, changed)
 
+        self._apply_stale_price(built)
+
         for key in self.hub.keys():  # push only the ladders somebody is watching
             payload = built.chains.get(key)
             if payload is not None:
@@ -193,6 +197,27 @@ class MarketService:
 
         self._fingerprint = fingerprint
         return changed
+
+    def _apply_stale_price(self, built: BuiltMarket) -> None:
+        """
+        Fill in the stateful ``stale_price`` flag by comparing with the previous
+        poll's state stored in ``Database._last_state``.
+        """
+        for payload in built.chains.values():
+            for row in payload["rows"]:
+                for side in ("call", "put"):
+                    leg = row[side]
+                    if leg is None:
+                        continue
+                    ins_code = leg.get("ins_code")
+                    prev = self.db._last_state.get(ins_code)
+                    if prev is None or len(prev) < 2:
+                        continue
+                    # state = (underlying_price, last, bid, ask, volume, open_interest)
+                    prev_last = prev[1]
+                    current_last = leg.get("last")
+                    if current_last is not None and current_last == prev_last:
+                        leg.setdefault("quality", {})["stale_price"] = True
 
     async def _maybe_store_history(self, built: BuiltMarket, ts: datetime) -> None:
         now = time.monotonic()

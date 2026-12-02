@@ -8,11 +8,22 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 Moneyness = Literal["ITM", "ATM", "OTM"]
+IVQuality = Literal["ok", "none"]
 
 
-# ----------------------------------------------------------------------------
+class QualityFlags(BaseModel):
+    no_book: bool
+    wide_spread: bool
+    near_floor: bool
+    price_not_mid: bool
+    stale_price: bool
+    no_price: bool
+    iv_quality: IVQuality
+
+
+# ---------------------------------------------------------------------------
 # Payoff calculator
-# ----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 class PayoffLegIn(BaseModel):
     kind: Literal["call", "put", "stock"]
     side: Literal["long", "short"]
@@ -54,9 +65,9 @@ class PayoffResponse(BaseModel):
     pnl_at_spot: float | None
 
 
-# ----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Option chain
-# ----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 class OptionLeg(BaseModel):
     ins_code: str
     symbol: str
@@ -83,6 +94,7 @@ class OptionLeg(BaseModel):
     theta: float | None
     vega: float | None
     moneyness: Moneyness | None
+    quality: QualityFlags | None
 
 
 class ChainRow(BaseModel):
