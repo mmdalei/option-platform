@@ -75,6 +75,9 @@ class Settings:
     liq_min_volume: int = _int("LIQ_MIN_VOLUME", 1)           # min session volume to count a contract as liquid
     liq_max_spread: float = _float("LIQ_MAX_SPREAD", 0.10)    # max relative spread to count as tight market
 
+    # -- M5 diagnostic cross-check tolerance ------------------------------
+    cross_check_tolerance: float = _float("CROSS_CHECK_TOLERANCE", 0.01)
+
     # -- Pricing model ----------------------------------------------------
     # These are assumptions, not market facts: set them to what you consider appropriate.
     risk_free_rate: float = _float("RISK_FREE_RATE", 0.30)        # annual, 0.30 = 30 %
