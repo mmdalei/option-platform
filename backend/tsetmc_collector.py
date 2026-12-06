@@ -88,6 +88,7 @@ class MarketSnapshot:
     fetched_at: datetime
     underlyings: dict[str, Underlying]
     options: list[OptionQuote]
+    raw: dict | None = None        # the untouched collector payload (M3b raw archive)
 
 
 # ----------------------------------------------------------------------------
@@ -298,7 +299,9 @@ class TSETMCCollector:
         )
 
     async def fetch_snapshot(self) -> MarketSnapshot:
-        snapshot = parse_market_watch(await self._get_json())
+        data = await self._get_json()
+        snapshot = parse_market_watch(data)
+        snapshot.raw = data  # keep the untouched payload for the raw archive
         if not snapshot.options:
             raise CollectorError("TSETMC returned no option contracts")
         return snapshot

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from calculator import greeks, implied_volatility, year_fraction
+from quality import compute_flags, flags_to_dict
 from tsetmc_collector import MarketSnapshot, OptionQuote, Underlying, tehran_today
 
 
@@ -24,6 +25,8 @@ class PricingParams:
     iv_price_source: str = "mid"            # which premium feeds the IV solver: mid | last | close
     underlying_price_source: str = "last"   # which underlying price is "spot": last | close
     atm_band: float = 0.01                  # |K/S - 1| below this counts as at-the-money
+    spread_wide: float = 0.05               # quality flag: relative spread above this -> wide_spread
+    price_floor: float = 100.0              # quality flag: price at/below this -> near_floor
 
 
 @dataclass(slots=True)
@@ -145,6 +148,21 @@ def _leg_payload(
         "theta": _round(g.theta, 2) if g else None,
         "vega": _round(g.vega, 2) if g else None,
         "moneyness": classify_moneyness(quote.option_type, spot, quote.strike, p.atm_band, closest),
+        # --- M2c-3 quality flags (last_unchanged_seconds filled in by service.py) ---
+        "quality": flags_to_dict(
+            compute_flags(
+                bid=quote.bid,
+                ask=quote.ask,
+                last=quote.last,
+                price_used=price,
+                price_source=source,
+                iv=iv,
+                spread_rel=_round(relative_spread(quote.bid, quote.ask), 4),
+                spread_wide=p.spread_wide,
+                price_floor=p.price_floor,
+            ),
+            last_unchanged_seconds=None,
+        ),
     }
 
 
@@ -201,7 +219,7 @@ def build_market(snapshot: MarketSnapshot, params: PricingParams, today: date | 
                 totals[code]["total_value"] += quote.value or 0.0
                 contracts.append(
                     {
-                        **{k: leg[k] for k in ("ins_code", "symbol", "last", "bid", "ask", "volume", "open_interest", "iv", "delta")},
+                        **{k: leg[k] for k in ("ins_code", "symbol", "last", "bid", "ask", "volume", "open_interest", "iv", "delta", "price_source", "price_used", "traded", "spread_rel")},
                         "name": quote.name,
                         "option_type": quote.option_type,
                         "underlying_code": code,
