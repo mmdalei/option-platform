@@ -13,11 +13,15 @@ Flags per option leg:
   no_price     no last / bid / ask price at all
 
 IV quality:
-  ok     iv was computed
+  ok     iv was computed and no quality flag is active
+  low    iv was computed but one of wide_spread / near_floor / price_not_mid is active
   none   iv could not be computed (missing price, spot, or time)
 
 ``last_unchanged_seconds`` is computed in ``service.py`` by tracking per-contract
 price history across polls, because it is stateful across polls.
+
+All thresholds (SPREAD_WIDE, PRICE_FLOOR) come from config.py; no hard-coded
+constants in this module.
 """
 from __future__ import annotations
 
@@ -25,9 +29,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 IVQuality = Literal["ok", "low", "none"]
-
-# TEMPORARY threshold pending quality_report from user; marked 'موقت' per charter section ۸.
-IV_LOW_THRESHOLD = 0.15  # IV below 15 % treated as 'low' reliability until confirmed
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,12 @@ def compute_flags(
 
     no_price = last is None and bid is None and ask is None
 
-    iv_quality: IVQuality = "none" if iv is None else ("low" if iv < IV_LOW_THRESHOLD else "ok")  # موقت
+    if iv is None:
+        iv_quality: IVQuality = "none"
+    elif wide_spread or near_floor or price_not_mid:
+        iv_quality = "low"
+    else:
+        iv_quality = "ok"
 
     return QualityFlags(
         no_book=no_book,
