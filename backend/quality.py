@@ -24,7 +24,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-IVQuality = Literal["ok", "none"]
+IVQuality = Literal["ok", "low", "none"]
+
+# TEMPORARY threshold pending quality_report from user; marked 'موقت' per charter section ۸.
+IV_LOW_THRESHOLD = 0.15  # IV below 15 % treated as 'low' reliability until confirmed
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,7 @@ def compute_flags(
 
     no_price = last is None and bid is None and ask is None
 
-    iv_quality: IVQuality = "ok" if iv is not None else "none"
+    iv_quality: IVQuality = "none" if iv is None else ("low" if iv < IV_LOW_THRESHOLD else "ok")  # موقت
 
     return QualityFlags(
         no_book=no_book,

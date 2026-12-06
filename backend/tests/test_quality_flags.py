@@ -244,3 +244,22 @@ def test_track_last_unchanged_none_when_no_previous_state():
     call = built.chains[("UA1", "2026-12-01")]["rows"][0]["call"]
     assert call["quality"]["last_unchanged_seconds"] is None
 
+
+
+def test_iv_quality_low_when_iv_below_threshold():
+    """iv_quality='low' when IV is below IV_LOW_THRESHOLD (موقت pending quality_report)."""
+    from quality import IV_LOW_THRESHOLD
+
+    flags = compute_flags(
+        bid=99.0, ask=101.0, last=100.0, price_used=100.0, price_source="mid",
+        iv=IV_LOW_THRESHOLD / 2, spread_rel=0.02, spread_wide=0.05, price_floor=100.0,
+    )
+    assert flags.iv_quality == "low"
+
+
+def test_iv_quality_ok_when_iv_above_threshold():
+    flags = compute_flags(
+        bid=99.0, ask=101.0, last=100.0, price_used=100.0, price_source="mid",
+        iv=0.50, spread_rel=0.02, spread_wide=0.05, price_floor=100.0,
+    )
+    assert flags.iv_quality == "ok"

@@ -40,6 +40,11 @@ class MemoryCache:
         for key in [k for k, (exp, _) in self._data.items() if exp < now]:
             del self._data[key]
 
+    async def keys(self) -> list[str]:
+        """All non-expired keys (memory implementation)."""
+        now = time.monotonic()
+        return [k for k, (exp, _) in self._data.items() if exp >= now]
+
     async def aclose(self) -> None:
         self._data.clear()
 
@@ -59,6 +64,13 @@ class RedisCache:
             for key, value in items.items():
                 pipe.set(key, json.dumps(value, ensure_ascii=False), ex=ttl)
             await pipe.execute()
+
+    async def keys(self) -> list[str]:
+        """All non-expired keys (Redis implementation via SCAN)."""
+        keys: list[str] = []
+        async for key in self._client.scan_iter(match="chain:*"):
+            keys.append(key)
+        return keys
 
     async def aclose(self) -> None:
         await self._client.aclose()

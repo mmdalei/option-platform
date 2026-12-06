@@ -16,6 +16,7 @@ Demo:  OPTIONS_SOURCE=demo uvicorn main:app    (synthetic data, no TSETMC needed
 from __future__ import annotations
 
 import logging
+from typing import Any
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 
@@ -25,6 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from cache import create_cache
 from calculator import Leg, strategy_payoff
+from liquidity import compute_liquidity_metrics
 from config import Settings
 from config import settings as default_settings
 from database import Database, SourceMismatchError
@@ -100,6 +102,18 @@ def create_app(settings: Settings | None = None, collector=None) -> FastAPI:
     ):
         with _http_errors():
             return await service_of(request).get_chain(underlying, expiry)
+
+    @app.get("/api/liquidity")
+    async def liquidity_endpoint(request: Request):
+        """Aggregate liquidity metrics across all cached chains (M4 + R5)."""
+        svc = service_of(request)
+        keys = await svc.cache.keys()
+        chains: dict[str, Any] = {}
+        for key in keys:
+            payload = await svc.cache.get_json(key)
+            if payload is not None:
+                chains[key] = payload
+        return compute_liquidity_metrics(chains, liq_max_spread=0.10)  # موقت pending config
 
     @app.post("/api/payoff", response_model=PayoffResponse)
     async def payoff(body: PayoffRequest):
