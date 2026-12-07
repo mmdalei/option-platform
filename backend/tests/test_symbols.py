@@ -21,9 +21,9 @@ def test_demo_symbol():
     assert cfg.symbols["demo1"].source == "demo"
 
 
-def test_dividend_sources_loaded():
+def test_dividend_sources_empty():
     cfg = load_symbols()
-    assert cfg.dividend_sources.get("tse") == "https://cdn.tsetmc.com"
+    assert cfg.dividend_sources == {}
 
 
 def test_load_from_custom_path(tmp_path):

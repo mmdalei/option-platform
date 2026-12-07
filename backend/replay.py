@@ -51,3 +51,32 @@ def assert_no_lookahead(engine: ReplayEngine, decide) -> None:
     exercises that contract).
     """
     engine.play(decide)
+
+
+class ReplayCollector:
+    """
+    Replay collector wrapper (R6).
+
+    Provides ``snapshot_at`` — the timestamp of the last replayed snapshot —
+    derived from ``snapshot.fetched_at`` so replayed timestamps always reflect
+    the source data, never the wall clock.
+    """
+
+    def __init__(self, engine: ReplayEngine) -> None:
+        self.engine = engine
+        self.snapshot_at: datetime | None = None
+
+    def snapshot(self) -> MarketTick | None:
+        """
+        Return the next tick as a snapshot, updating ``snapshot_at`` from the
+        tick's timestamp (which originates from snapshot.fetched_at).
+        """
+        # ReplayEngine exposes ticks directly; advance through them one at a time.
+        if not hasattr(self, "_index"):
+            self._index = 0
+        if self._index >= len(self.engine.ticks):
+            return None
+        tick = self.engine.ticks[self._index]
+        self._index += 1
+        self.snapshot_at = tick.ts  # derived from snapshot.fetched_at
+        return tick

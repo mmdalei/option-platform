@@ -148,7 +148,7 @@ def _leg_payload(
         "theta": _round(g.theta, 2) if g else None,
         "vega": _round(g.vega, 2) if g else None,
         "moneyness": classify_moneyness(quote.option_type, spot, quote.strike, p.atm_band, closest),
-        # --- M2c-3 quality flags (stale_price filled in by service.py) ---
+        # --- M2c-3 quality flags (last_unchanged_seconds filled in by service.py) ---
         "quality": flags_to_dict(
             compute_flags(
                 bid=quote.bid,
@@ -161,7 +161,7 @@ def _leg_payload(
                 spread_wide=p.spread_wide,
                 price_floor=p.price_floor,
             ),
-            stale_price=False,
+            last_unchanged_seconds=None,
         ),
     }
 

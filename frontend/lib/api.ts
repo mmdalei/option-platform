@@ -5,14 +5,14 @@ export const WS_URL = API_URL.replace(/^http/, "ws");
 
 export type Moneyness = "ITM" | "ATM" | "OTM";
 export type PriceSource = "mid" | "last" | "close";
-export type IVQuality = "ok" | "none";
+export type IVQuality = "ok" | "low" | "none"; // 'low' موقت pending quality_report
 
 export interface QualityFlags {
   no_book: boolean;
   wide_spread: boolean;
   near_floor: boolean;
   price_not_mid: boolean;
-  stale_price: boolean;
+  last_unchanged_seconds: number | null;
   no_price: boolean;
   iv_quality: IVQuality;
 }

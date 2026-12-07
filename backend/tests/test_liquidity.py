@@ -38,7 +38,7 @@ def _chains(legs):
 
 
 def test_empty_chains_returns_zeros():
-    m = compute_liquidity_metrics({})
+    m = compute_liquidity_metrics({}, liq_max_spread=0.10)
     assert m["total_volume"] == 0
     assert m["total_open_interest"] == 0
     assert m["total_trades"] == 0
@@ -58,7 +58,7 @@ def test_single_chain_aggregates_call_and_put():
         _leg(volume=300, open_interest=1500, trades=10, bid_volume=80, ask_volume=90,
              spread_rel=0.04, traded=True),
     ])
-    m = compute_liquidity_metrics(chains)
+    m = compute_liquidity_metrics(chains, liq_max_spread=0.10)
     assert m["total_volume"] == 800
     assert m["total_open_interest"] == 3500
     assert m["total_trades"] == 35
@@ -75,7 +75,7 @@ def test_avg_spread_rel_ignores_none_and_nontraded():
         _leg(spread_rel=None, traded=True),   # no spread -> excluded from avg
         _leg(spread_rel=0.06, traded=False),   # not traded -> still included in avg (spread exists)
     ])
-    m = compute_liquidity_metrics(chains)
+    m = compute_liquidity_metrics(chains, liq_max_spread=0.10)
     assert m["avg_spread_rel"] == round((0.02 + 0.06) / 2, 4)
 
 
@@ -85,7 +85,7 @@ def test_traded_ratio():
         _leg(traded=False),
         _leg(traded=False),
     ])
-    m = compute_liquidity_metrics(chains)
+    m = compute_liquidity_metrics(chains, liq_max_spread=0.10)
     assert m["traded_contracts"] == 1
     assert m["total_contracts"] == 3
     assert m["traded_ratio"] == round(1 / 3, 4)
@@ -97,7 +97,7 @@ def test_liquid_contracts_threshold():
         _leg(volume=1),       # == min_volume
         _leg(volume=500),     # above
     ])
-    m = compute_liquidity_metrics(chains, liq_min_volume=1)
+    m = compute_liquidity_metrics(chains, liq_min_volume=1, liq_max_spread=0.10)
     assert m["liquid_contracts"] == 2
 
 
@@ -113,7 +113,7 @@ def test_tight_spread_contracts_threshold():
 
 def test_missing_fields_treated_as_zero():
     chains = _chains([{}])  # leg with no fields at all
-    m = compute_liquidity_metrics(chains)
+    m = compute_liquidity_metrics(chains, liq_max_spread=0.10)
     assert m["total_volume"] == 0
     assert m["total_open_interest"] == 0
     assert m["total_trades"] == 0

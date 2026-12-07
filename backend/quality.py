@@ -13,18 +13,22 @@ Flags per option leg:
   no_price     no last / bid / ask price at all
 
 IV quality:
-  ok     iv was computed
+  ok     iv was computed and no quality flag is active
+  low    iv was computed but one of wide_spread / near_floor / price_not_mid is active
   none   iv could not be computed (missing price, spot, or time)
 
-``stale_price`` is computed in ``service.py`` by comparing against the
-previous poll's state, because it is stateful across polls.
+``last_unchanged_seconds`` is computed in ``service.py`` by tracking per-contract
+price history across polls, because it is stateful across polls.
+
+All thresholds (SPREAD_WIDE, PRICE_FLOOR) come from config.py; no hard-coded
+constants in this module.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
 
-IVQuality = Literal["ok", "none"]
+IVQuality = Literal["ok", "low", "none"]
 
 
 @dataclass(frozen=True)
@@ -64,7 +68,12 @@ def compute_flags(
 
     no_price = last is None and bid is None and ask is None
 
-    iv_quality: IVQuality = "ok" if iv is not None else "none"
+    if iv is None:
+        iv_quality: IVQuality = "none"
+    elif wide_spread or near_floor or price_not_mid:
+        iv_quality = "low"
+    else:
+        iv_quality = "ok"
 
     return QualityFlags(
         no_book=no_book,
@@ -76,14 +85,14 @@ def compute_flags(
     )
 
 
-def flags_to_dict(flags: QualityFlags, stale_price: bool) -> dict[str, object]:
-    """Serialise flags plus the stateful stale_price flag into a plain dict."""
+def flags_to_dict(flags: QualityFlags, last_unchanged_seconds: float | None = None) -> dict[str, object]:
+    """Serialise flags plus the stateful last_unchanged_seconds into a plain dict."""
     return {
         "no_book": flags.no_book,
         "wide_spread": flags.wide_spread,
         "near_floor": flags.near_floor,
         "price_not_mid": flags.price_not_mid,
-        "stale_price": stale_price,
+        "last_unchanged_seconds": last_unchanged_seconds,
         "no_price": flags.no_price,
         "iv_quality": flags.iv_quality,
     }

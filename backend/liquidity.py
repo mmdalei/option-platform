@@ -14,7 +14,7 @@ def compute_liquidity_metrics(
     chains: dict[str, Any],
     *,
     liq_min_volume: int = 1,
-    liq_max_spread: float = 0.10,
+    liq_max_spread: float,
 ) -> dict[str, Any]:
     """
     Aggregate liquidity metrics across all chains.

@@ -1,17 +1,18 @@
-# symbols.toml - symbols under observation and their dividend data sources.
+# symbols.toml - symbols under observation and dividend data sources.
 # Edit this file to track your own underlyings. Values are examples only.
 
 [symbols."اهرم"]
 symbol = "اهرم"
-underlying = "ت piir"
+underlying = "17914401175772326"
 source = "live"
 exchange = "tse"
+dividend_yield = 0.0
+dividend_assumption = true
 
 [symbols.demo1]
 symbol = "DEMO1"
 underlying = "DEMO1"
 source = "demo"
 exchange = "demo"
-
-[dividend_sources]
-tse = "https://cdn.tsetmc.com"
+dividend_yield = 0.0
+dividend_assumption = true
