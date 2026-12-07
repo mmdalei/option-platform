@@ -5,6 +5,17 @@ export const WS_URL = API_URL.replace(/^http/, "ws");
 
 export type Moneyness = "ITM" | "ATM" | "OTM";
 export type PriceSource = "mid" | "last" | "close";
+export type IVQuality = "ok" | "low" | "none"; // 'low' موقت pending quality_report
+
+export interface QualityFlags {
+  no_book: boolean;
+  wide_spread: boolean;
+  near_floor: boolean;
+  price_not_mid: boolean;
+  last_unchanged_seconds: number | null;
+  no_price: boolean;
+  iv_quality: IVQuality;
+}
 
 export interface OptionLeg {
   ins_code: string;
@@ -32,6 +43,7 @@ export interface OptionLeg {
   theta: number | null;
   vega: number | null;
   moneyness: Moneyness | null;
+  quality: QualityFlags | null;
 }
 
 export interface ChainRow {

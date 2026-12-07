@@ -16,6 +16,7 @@ Demo:  OPTIONS_SOURCE=demo uvicorn main:app    (synthetic data, no TSETMC needed
 from __future__ import annotations
 
 import logging
+from typing import Any
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 
@@ -25,15 +26,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from cache import create_cache
 from calculator import Leg, strategy_payoff
+from liquidity import compute_liquidity_metrics
 from config import Settings
 from config import settings as default_settings
-from database import Database
+from database import Database, SourceMismatchError
 from demo_collector import DemoCollector
 from schemas import ChainResponse, PayoffRequest, PayoffResponse, UnderlyingMeta
 from service import MarketService, NoDataError, NotFoundError, chain_key
 from tsetmc_collector import TSETMCCollector
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("main")
 
 
 @contextmanager
@@ -55,6 +58,12 @@ def create_app(settings: Settings | None = None, collector=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         cache = await create_cache(cfg.redis_url)
         db = Database(cfg.database_url)
+        try:
+            db.ensure_source(cfg.source)  # before any write: live and demo never share a file
+        except SourceMismatchError as exc:
+            log.critical("refusing to start: %s", exc)
+            await cache.aclose()
+            raise
         source = collector or (DemoCollector(cfg) if cfg.source == "demo" else TSETMCCollector(cfg))
         service = MarketService(cfg, source, cache, db)
         app.state.service = service
@@ -93,6 +102,18 @@ def create_app(settings: Settings | None = None, collector=None) -> FastAPI:
     ):
         with _http_errors():
             return await service_of(request).get_chain(underlying, expiry)
+
+    @app.get("/api/liquidity")
+    async def liquidity_endpoint(request: Request):
+        """Aggregate liquidity metrics across all cached chains (M4 + R5)."""
+        svc = service_of(request)
+        keys = await svc.cache.keys()
+        chains: dict[str, Any] = {}
+        for key in keys:
+            payload = await svc.cache.get_json(key)
+            if payload is not None:
+                chains[key] = payload
+        return compute_liquidity_metrics(chains, liq_max_spread=0.10)  # موقت pending config
 
     @app.post("/api/payoff", response_model=PayoffResponse)
     async def payoff(body: PayoffRequest):

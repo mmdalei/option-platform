@@ -34,6 +34,11 @@ def _csv(name: str, default: str) -> tuple[str, ...]:
     return tuple(p.strip() for p in os.getenv(name, default).split(",") if p.strip())
 
 
+def default_database_url() -> str:
+    """One file per source, so demo and live can never share a database."""
+    return f"sqlite:///./options_{_str('OPTIONS_SOURCE', 'live').lower()}.db"
+
+
 @dataclass(frozen=True)
 class Settings:
     # -- Data source ------------------------------------------------------
@@ -46,10 +51,32 @@ class Settings:
     # -- Storage ----------------------------------------------------------
     # PostgreSQL example: postgresql+psycopg://user:pass@localhost:5432/options
     # (then: pip install "psycopg[binary]")
-    database_url: str = _str("DATABASE_URL", "sqlite:///./options.db")
+    # Default is sqlite:///./options_<source>.db; set DATABASE_URL only to move the file elsewhere.
+    database_url: str = _str("DATABASE_URL", default_database_url())
     redis_url: str = _str("REDIS_URL", "")                        # empty -> in-process cache
     cache_ttl: int = _int("CACHE_TTL_SECONDS", 120)
     history_interval: float = _float("HISTORY_INTERVAL_SECONDS", 60.0)
+
+    # -- Raw feed archive (M3b) ------------------------------------------
+    # Append-only, gzip-compressed snapshots of the collector payload, one file per
+    # changed poll. Stored under backend/data/raw/<source>/<YYYY-MM-DD>/.
+    raw_root: str = _str("RAW_ROOT", "data/raw")            # relative to backend/
+    raw_max_mb_per_day: float = _float("RAW_MAX_MB_PER_DAY", 100.0)
+    raw_min_interval: float = _float("RAW_MIN_INTERVAL", 60.0)   # seconds between stored polls
+
+    # -- Quality flags (M2c-3) ------------------------------------------
+    # Thresholds come ONLY from config - never as literals in code.
+    # These are placeholders; the user must confirm real values from market data.
+    spread_wide: float = _float("SPREAD_WIDE", 0.05)          # 5 % relative spread (ask-bid)/mid
+    price_floor: float = _float("PRICE_FLOOR", 100.0)         # Rials; price <= this counts as near floor
+
+    # -- Liquidity analytics (M4) ----------------------------------------
+    # Thresholds come ONLY from config - placeholders to confirm from real data.
+    liq_min_volume: int = _int("LIQ_MIN_VOLUME", 1)           # min session volume to count a contract as liquid
+    liq_max_spread: float = _float("LIQ_MAX_SPREAD", 0.10)    # max relative spread to count as tight market
+
+    # -- M5 diagnostic cross-check tolerance ------------------------------
+    cross_check_tolerance: float = _float("CROSS_CHECK_TOLERANCE", 0.01)
 
     # -- Pricing model ----------------------------------------------------
     # These are assumptions, not market facts: set them to what you consider appropriate.
