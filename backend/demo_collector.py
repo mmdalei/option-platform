@@ -38,7 +38,10 @@ class DemoCollector:
     # -- public API (same as TSETMCCollector) ---------------------------------
     async def fetch_snapshot(self) -> MarketSnapshot:
         now = datetime.now(TEHRAN_TZ)
-        return parse_market_watch(self.build_payload(now.date()), fetched_at=now)
+        payload = self.build_payload(now.date())
+        snapshot = parse_market_watch(payload, fetched_at=now)
+        snapshot.raw = payload  # keep the untouched payload for the raw archive
+        return snapshot
 
     async def aclose(self) -> None:
         return None
