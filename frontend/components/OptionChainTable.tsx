@@ -1,7 +1,13 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
-import type { ChainResponse, ChainRow, Moneyness, OptionLeg, UnderlyingQuote } from "@/lib/api";
+import type {
+  ChainResponse,
+  ChainRow,
+  Moneyness,
+  OptionLeg,
+  UnderlyingQuote,
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { DASH, fmtDecimal, fmtInt, fmtPercent } from "@/lib/format";
 import Change from "./Change";
@@ -12,7 +18,6 @@ type ViewMode = "basic" | "greeks";
 interface Column {
   key: string;
   label: string;
-  /** Header tooltip: what the column means. */
   hint: string;
   /** Only shown in the "greeks" view. */
   greeksOnly?: boolean;
@@ -21,49 +26,65 @@ interface Column {
   title?: (leg: OptionLeg) => string | undefined;
 }
 
-const PRICE_SOURCE_LABEL = { mid: "میانگین خرید و فروش", last: "آخرین معامله", close: "قیمت پایانی" } as const;
+const PRICE_SOURCE_LABEL = {
+  mid: "میانگین خرید و فروش",
+  last: "آخرین معامله",
+  close: "قیمت پایانی",
+} as const;
 
 /**
- * Columns of the CALL side, listed from the outer edge of the table towards the strike.
- * The PUT side uses the same list reversed, so the two sides mirror each other and the
- * prices (the columns you read first) sit next to the strike in the middle.
+ * Columns ordered from the strike price outwards to the outer edge.
+ * The first column sits next to the strike; the last is at the outer edge.
+ *
+ * PUT side (left of strike): rendered in this order so the last price is
+ * adjacent to the strike and the symbol is at the outer left edge.
+ * CALL side (right of strike): rendered reversed so the last price is
+ * adjacent to the strike and the symbol is at the outer right edge.
  */
 const COLUMNS: Column[] = [
-  { key: "symbol", label: "نماد", hint: "نماد قرارداد", greeksOnly: true, render: (l) => l.symbol },
   {
-    key: "oi",
-    label: "موقعیت باز",
-    hint: "موقعیت‌های باز (Open Interest)",
-    render: (l) => fmtInt(l.open_interest),
-    title: (l) => (l.oi_change == null ? undefined : `تغییر نسبت به دیروز: ${fmtInt(l.oi_change)}`),
+    key: "last",
+    label: "آخرین",
+    hint: "آخرین قیمت معامله (ریال)؛ کم‌رنگ یعنی در نشست اخیر معامله نشده",
+    render: (l) =>
+      l.traded || l.last == null ? (
+        <span className="font-semibold text-ink">{fmtInt(l.last)}</span>
+      ) : (
+        <span className="font-normal text-ink-soft">
+          {fmtInt(l.last)}
+        </span>
+      ),
+    title: (l) =>
+      l.traded
+        ? undefined
+        : `${l.symbol}؛ در نشست اخیر معامله نشده، قیمت مربوط به نشست‌های قبل‌تر است`,
   },
-  { key: "volume", label: "حجم", hint: "حجم معاملات امروز (قرارداد)", render: (l) => fmtInt(l.volume) },
   {
-    key: "vega",
-    label: "وگا",
-    hint: "تغییر قیمت اختیار (ریال) به ازای یک واحد درصد تغییر نوسان",
+    key: "chg",
+    label: "تغییر",
+    hint: "درصد تغییر آخرین قیمت نسبت به دیروز",
+    render: (l) => <Change value={l.change_pct} />,
+  },
+  {
+    key: "spread",
+    label: "اسپرد",
+    hint: "اختلاف نسبی بهترین قیمت خرید و فروش نسبت به میانگین آن‌ها؛ فقط وقتی هر دو سمت دفتر پر است",
     greeksOnly: true,
-    render: (l) => fmtDecimal(l.vega, 1),
+    render: (l) => fmtPercent(l.spread_rel, 1),
   },
   {
-    key: "theta",
-    label: "تتا",
-    hint: "تغییر قیمت اختیار (ریال) با گذشت یک روز",
-    greeksOnly: true,
-    render: (l) => fmtDecimal(l.theta, 1),
+    key: "ask",
+    label: "فروش",
+    hint: "بهترین قیمت سفارش فروش",
+    render: (l) => fmtInt(l.ask),
+    title: (l) => (l.ask_volume ? `حجم صف فروش: ${fmtInt(l.ask_volume)}` : undefined),
   },
   {
-    key: "gamma",
-    label: "گاما",
-    hint: "تغییر دلتا به ازای یک ریال تغییر قیمت دارایی پایه",
-    greeksOnly: true,
-    render: (l) => fmtDecimal(l.gamma, 6),
-  },
-  {
-    key: "delta",
-    label: "دلتا",
-    hint: "تغییر قیمت اختیار (ریال) به ازای یک ریال تغییر قیمت دارایی پایه",
-    render: (l) => fmtDecimal(l.delta, 2),
+    key: "bid",
+    label: "خرید",
+    hint: "بهترین قیمت سفارش خرید",
+    render: (l) => fmtInt(l.bid),
+    title: (l) => (l.bid_volume ? `حجم صف خرید: ${fmtInt(l.bid_volume)}` : undefined),
   },
   {
     key: "iv",
@@ -77,51 +98,70 @@ const COLUMNS: Column[] = [
         : undefined,
   },
   {
-    key: "bid",
-    label: "خرید",
-    hint: "بهترین قیمت سفارش خرید",
-    render: (l) => fmtInt(l.bid),
-    title: (l) => (l.bid_volume ? `حجم صف: ${fmtInt(l.bid_volume)}` : undefined),
+    key: "delta",
+    label: "دلتا",
+    hint: "تغییر قیمت اختیار (ریال) به ازای یک ریال تغییر قیمت دارایی پایه",
+    render: (l) => fmtDecimal(l.delta, 2),
   },
   {
-    key: "ask",
-    label: "فروش",
-    hint: "بهترین قیمت سفارش فروش",
-    render: (l) => fmtInt(l.ask),
-    title: (l) => (l.ask_volume ? `حجم صف: ${fmtInt(l.ask_volume)}` : undefined),
-  },
-  {
-    key: "spread",
-    label: "اسپرد",
-    hint: "اختلاف نسبی بهترین قیمت خرید و فروش نسبت به میانگین آن‌ها؛ فقط وقتی هر دو سمت دفتر پر است",
+    key: "gamma",
+    label: "گاما",
+    hint: "تغییر دلتا به ازای یک ریال تغییر قیمت دارایی پایه",
     greeksOnly: true,
-    render: (l) => fmtPercent(l.spread_rel, 1),
+    render: (l) => fmtDecimal(l.gamma, 6),
   },
   {
-    key: "chg",
-    label: "تغییر",
-    hint: "درصد تغییر آخرین قیمت نسبت به دیروز",
-    render: (l) => <Change value={l.change_pct} />,
+    key: "theta",
+    label: "تتا",
+    hint: "تغییر قیمت اختیار (ریال) با گذشت یک روز",
+    greeksOnly: true,
+    render: (l) => fmtDecimal(l.theta, 1),
   },
   {
-    key: "last",
-    label: "آخرین",
-    hint: "آخرین قیمت معامله (ریال)؛ کم‌رنگ یعنی در نشست اخیر معامله نشده",
-    render: (l) =>
-      l.traded || l.last == null ? (
-        <span className="font-semibold text-ink">{fmtInt(l.last)}</span>
-      ) : (
-        <span className="font-normal text-ink-soft">
-          {fmtInt(l.last)}
-          <span className="sr-only"> (قیمت نشست‌های قبل)</span>
-        </span>
-      ),
-    title: (l) => (l.traded ? l.symbol : `${l.symbol}؛ در نشست اخیر معامله نشده، قیمت مربوط به نشست‌های قبل‌تر است`),
+    key: "vega",
+    label: "وگا",
+    hint: "تغییر قیمت اختیار (ریال) به ازای یک واحد درصد تغییر نوسان",
+    greeksOnly: true,
+    render: (l) => fmtDecimal(l.vega, 1),
+  },
+  {
+    key: "volume",
+    label: "حجم",
+    hint: "حجم معاملات امروز (قرارداد)",
+    render: (l) => fmtInt(l.volume),
+  },
+  {
+    key: "oi",
+    label: "موقعیت باز",
+    hint: "موقعیت‌های باز (Open Interest)",
+    render: (l) => fmtInt(l.open_interest),
+    title: (l) =>
+      l.oi_change == null
+        ? undefined
+        : `تغییر نسبت به دیروز: ${fmtInt(l.oi_change)}`,
+  },
+  {
+    key: "symbol",
+    label: "نماد",
+    hint: "نماد قرارداد",
+    greeksOnly: true,
+    render: (l) => l.symbol,
   },
 ];
 
-/** Background of a cell by moneyness: in profit / at the money / in loss. */
-const TINT: Record<Moneyness, string> = { ITM: "bg-itm", ATM: "bg-atm", OTM: "bg-otm" };
+/** Background tint of a cell by moneyness. */
+const MONEY_TINT: Record<Moneyness, string> = {
+  ITM: "bg-itm",
+  ATM: "bg-atm",
+  OTM: "bg-otm",
+};
+
+/** Stronger border tint for moneyness. */
+const MONEY_BORDER: Record<Moneyness, string> = {
+  ITM: "border-itm-strong",
+  ATM: "border-atm-strong",
+  OTM: "border-otm-strong",
+};
 
 interface Props {
   /** The chain to show; null while loading. */
@@ -141,8 +181,11 @@ export default function OptionChainTable({ data, error = null }: Props) {
   }
 
   const columns = COLUMNS.filter((c) => mode === "greeks" || !c.greeksOnly);
-  const callColumns = columns;
-  const putColumns = [...columns].reverse();
+
+  // In RTL (Persian): Put on the left, Strike in the centre, Call on the right.
+  // The call side is rendered reversed so its last price sits next to the strike.
+  const putColumns = columns;
+  const callColumns = [...columns].reverse();
   const colSpan = columns.length * 2 + 1;
 
   // The band with the underlying price goes between the two strikes that surround it.
@@ -165,70 +208,82 @@ export default function OptionChainTable({ data, error = null }: Props) {
       </div>
 
       {error && (
-        <Notice tone="warn">ارتباط برقرار نیست؛ آخرین داده دریافت‌شده نمایش داده می‌شود. ({error})</Notice>
+        <Notice tone="warn">
+          ارتباط برقرار نیست؛ آخرین داده دریافت‌شده نمایش داده می‌شود. ({error})
+        </Notice>
       )}
 
       <div
         role="region"
         aria-label="جدول زنجیره قراردادها"
-        tabIndex={0}
-        className="max-h-[72vh] overflow-auto rounded-lg border border-rule bg-panel shadow-xs"
+        className="max-h-[68vh] overflow-auto rounded-xl border border-rule bg-panel shadow-sm"
       >
         <table className="w-full border-separate border-spacing-0 text-[13px]">
           <caption className="sr-only">
-            زنجیره اختیار معامله {data.underlying.symbol}؛ اختیار خرید در سمت راست و اختیار فروش در سمت چپ قیمت اعمال
+            زنجیره اختیار معامله {data.underlying.symbol}؛ اختیار خرید در سمت راست و اختیار فروش در سمت چپ، قیمت اعمال در مرکز
           </caption>
-          <thead>
+          <thead className="[&_tr]:sticky [&_tr]:top-0 [&_tr]:z-20">
             <tr>
               <th
-                colSpan={callColumns.length}
-                className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-t-2 border-b-rule border-t-itm-strong bg-ledger px-3 text-center text-[13px] font-bold text-ink"
+                colSpan={putColumns.length}
+                className="sticky top-0 z-10 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-itm-strong bg-itm px-3 text-center text-[12px] font-bold text-ink shadow-sticky"
               >
-                اختیار خرید (Call)
+                اتخاذ فروش (Put)
               </th>
               <th
                 rowSpan={2}
                 scope="col"
-                className="sticky top-0 z-20 whitespace-nowrap border-x border-b border-t-2 border-x-rule-strong border-b-rule border-t-ink bg-ledger px-4 text-center text-[13px] font-bold text-ink shadow-sticky"
+                className="sticky top-0 z-30 whitespace-nowrap border-x border-b border-t-2 border-x-rule-strong border-b-rule border-t-ink bg-ledger px-4 text-center text-[13px] font-bold text-ink shadow-sticky"
+                style={{ left: "50%", transform: "translateX(-50%)" }}
               >
                 قیمت اعمال
               </th>
               <th
-                colSpan={putColumns.length}
-                className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-t-2 border-b-rule border-t-otm-strong bg-ledger px-3 text-center text-[13px] font-bold text-ink"
+                colSpan={callColumns.length}
+                className="sticky top-0 z-10 h-10 whitespace-nowrap border-b border-t-2 border-b-rule border-t-otm-strong bg-otm px-3 text-center text-[12px] font-bold text-ink shadow-sticky"
               >
-                اختیار فروش (Put)
+                اتخاذ خرید (Call)
               </th>
             </tr>
             <tr>
-              {callColumns.map((c) => (
-                <HeaderCell key={`call-${c.key}`} column={c} />
-              ))}
               {putColumns.map((c) => (
                 <HeaderCell key={`put-${c.key}`} column={c} />
+              ))}
+              {callColumns.map((c) => (
+                <HeaderCell key={`call-${c.key}`} column={c} />
               ))}
             </tr>
           </thead>
           <tbody>
             {data.rows.map((row, i) => (
               <Fragment key={row.strike}>
-                {i === spotIndex && <SpotRow underlying={data.underlying} colSpan={colSpan} />}
-                <ChainTr row={row} callColumns={callColumns} putColumns={putColumns} />
+                {i === spotIndex && (
+                  <SpotRow underlying={data.underlying} colSpan={colSpan} />
+                )}
+                <ChainTr
+                  row={row}
+                  putColumns={putColumns}
+                  callColumns={callColumns}
+                />
               </Fragment>
             ))}
-            {spotIndex === data.rows.length && <SpotRow underlying={data.underlying} colSpan={colSpan} />}
+            {spotIndex === data.rows.length && (
+              <SpotRow underlying={data.underlying} colSpan={colSpan} />
+            )}
           </tbody>
         </table>
       </div>
 
       <div className="space-y-1.5 border-t border-rule pt-3">
         <p className="text-[12px] leading-6 text-ink-soft">
-          قیمت‌ها به ریال و برای هر سهم‌اند؛ اندازه هر قرارداد {fmtInt(data.contract_size)} سهم است. نوسان ضمنی و یونانی‌ها
-          با مدل بلک‌شولز و نرخ بدون ریسک {fmtPercent(riskFree, 0)} محاسبه شده‌اند.
+          قیمت‌ها به ریال و برای هر سهم‌اند؛ اندازه هر قرارداد{" "}
+          {fmtInt(data.contract_size)} سهم است. نوسان ضمنی و یونانی‌ها با مدل بلک‌شولز و
+          نرخ بدون ریسک {fmtPercent(riskFree, 0)} محاسبه شده‌اند.
         </p>
         <p className="text-[12px] leading-6 text-ink-soft">
-          قیمت آخرِ کم‌رنگ یعنی قرارداد در نشست اخیر معامله نشده و قیمت مربوط به نشست‌های قبل‌تر است؛ این قیمت در
-          محاسبه نوسان ضمنی به کار نمی‌رود و ستون تغییر برای آن خالی می‌ماند.
+          قیمت آخرِ کم‌رنگ یعنی قرارداد در نشست اخیر معامله نشده و قیمت مربوط به
+          نشست‌های قبل‌تر است؛ این قیمت در محاسبه نوسان ضمنی به کار نمی‌رود و ستون تغییر
+          برای آن خالی می‌ماند.
         </p>
       </div>
     </div>
@@ -240,7 +295,7 @@ function HeaderCell({ column }: { column: Column }) {
     <th
       scope="col"
       title={column.hint}
-      className="sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2.5 text-center text-[12px] font-medium text-ink-soft shadow-sticky"
+      className="sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2 text-center text-[11px] font-medium text-ink-soft shadow-sticky"
     >
       {column.label}
     </th>
@@ -249,38 +304,50 @@ function HeaderCell({ column }: { column: Column }) {
 
 function ChainTr({
   row,
-  callColumns,
   putColumns,
+  callColumns,
 }: {
   row: ChainRow;
-  callColumns: Column[];
   putColumns: Column[];
+  callColumns: Column[];
 }) {
   return (
-    <tr className="group">
-      <SideCells leg={row.call} columns={callColumns} side="call" />
+    <tr className="group transition-colors duration-100 hover:bg-ledger/40">
+      <SideCells leg={row.put} columns={putColumns} side="put" />
       <th
         scope="row"
         className={cn(
-          "whitespace-nowrap border-x border-b border-x-rule-strong border-b-rule px-3.5 py-2 text-center font-bold tabular-nums text-ink transition-colors duration-100",
-          row.is_atm ? "bg-atm-strong" : "bg-ledger/70 group-hover:bg-ledger",
+          "sticky left-1/2 -translate-x-1/2 z-30 whitespace-nowrap border-x border-b border-x-rule-strong border-b-rule px-3.5 py-2.5 text-center font-bold tabular-nums text-ink transition-colors duration-100",
+          row.is_atm ? "bg-atm-strong" : "bg-ledger group-hover:bg-ledger/80",
         )}
       >
         {fmtInt(row.strike)}
-        {row.is_atm && <span className="mt-0.5 block text-[10px] font-medium leading-3 text-ink-soft">سر به سر</span>}
+        {row.is_atm && (
+          <span className="mt-0.5 block text-[10px] font-medium leading-3 text-ink-soft">
+            سر به سر
+          </span>
+        )}
       </th>
-      <SideCells leg={row.put} columns={putColumns} side="put" />
+      <SideCells leg={row.call} columns={callColumns} side="call" />
     </tr>
   );
 }
 
 /** All cells of one side. A strike can exist for only one side, then a single dash fills the gap. */
-function SideCells({ leg, columns, side }: { leg: OptionLeg | null; columns: Column[]; side: "call" | "put" }) {
+function SideCells({
+  leg,
+  columns,
+  side,
+}: {
+  leg: OptionLeg | null;
+  columns: Column[];
+  side: "call" | "put";
+}) {
   if (!leg) {
     return (
       <td
         colSpan={columns.length}
-        className="border-b border-rule/70 bg-panel px-2.5 py-2 text-center text-ink-soft transition-colors duration-100 group-hover:bg-paper"
+        className="border-b border-rule/70 bg-panel px-2 py-2 text-center text-ink-soft transition-colors duration-100 group-hover:bg-paper/50"
       >
         {DASH}
       </td>
@@ -288,29 +355,46 @@ function SideCells({ leg, columns, side }: { leg: OptionLeg | null; columns: Col
   }
   return (
     <>
-      {columns.map((column) => (
-        <td
-          key={`${side}-${column.key}`}
-          title={column.title?.(leg)}
-          className={cn(
-            "whitespace-nowrap border-b border-rule/70 px-2.5 py-2 text-center tabular-nums text-ink transition-shadow duration-100 group-hover:shadow-[inset_0_0_0_9999px_rgba(23,28,25,0.045)]",
-            leg.moneyness ? TINT[leg.moneyness] : "bg-panel",
-          )}
-        >
-          {column.render(leg)}
-        </td>
-      ))}
+      {columns.map((column) => {
+        const tint = leg.moneyness ? MONEY_TINT[leg.moneyness] : "bg-panel";
+        const border = leg.moneyness ? MONEY_BORDER[leg.moneyness] : "border-rule/70";
+        return (
+          <td
+            key={`${side}-${column.key}`}
+            title={column.title?.(leg)}
+            className={cn(
+              "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums text-ink transition-all duration-100",
+              tint,
+              border,
+              "group-hover:bg-ledger/60 group-hover:shadow-[inset_0_0_0_9999px_rgba(23,28,25,0.03)]",
+            )}
+          >
+            {column.render(leg)}
+          </td>
+        );
+      })}
     </>
   );
 }
 
 /** Dark band that shows where the underlying trades relative to the strikes. */
-function SpotRow({ underlying, colSpan }: { underlying: UnderlyingQuote; colSpan: number }) {
+function SpotRow({
+  underlying,
+  colSpan,
+}: {
+  underlying: UnderlyingQuote;
+  colSpan: number;
+}) {
   return (
     <tr aria-label="قیمت فعلی دارایی پایه">
-      <td colSpan={colSpan} className="border-y border-ink bg-ink px-4 py-2 text-center text-white">
+      <td
+        colSpan={colSpan}
+        className="border-y border-ink bg-ink px-4 py-2 text-center text-white"
+      >
         <span className="font-bold">{underlying.symbol}</span>
-        <span className="mx-4 font-semibold tabular-nums">{fmtInt(underlying.price)} ریال</span>
+        <span className="mx-4 font-semibold tabular-nums">
+          {fmtInt(underlying.price)} ریال
+        </span>
         <Change value={underlying.change_pct} onDark />
       </td>
     </tr>
@@ -324,10 +408,19 @@ function Legend() {
     { label: "در زیان (OTM)", swatch: "bg-otm ring-otm-strong" },
   ];
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-ink-soft" aria-label="راهنمای رنگ‌ها">
+    <ul
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-ink-soft"
+      aria-label="راهنمای رنگ‌ها"
+    >
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
-          <span aria-hidden className={cn("inline-block h-3.5 w-5 rounded-sm ring-1 ring-inset", item.swatch)} />
+          <span
+            aria-hidden
+            className={cn(
+              "inline-block h-3.5 w-5 rounded-sm ring-1 ring-inset",
+              item.swatch,
+            )}
+          />
           {item.label}
         </li>
       ))}
@@ -335,7 +428,13 @@ function Legend() {
   );
 }
 
-function ModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (mode: ViewMode) => void }) {
+function ModeToggle({
+  mode,
+  onChange,
+}: {
+  mode: ViewMode;
+  onChange: (mode: ViewMode) => void;
+}) {
   const options = [
     { value: "basic", label: "پایه" },
     { value: "greeks", label: "یونانی‌ها" },
