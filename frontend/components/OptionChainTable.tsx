@@ -90,12 +90,44 @@ const COLUMNS: Column[] = [
     key: "iv",
     label: "IV",
     hint: "نوسان ضمنی سالانه (Implied Volatility)",
-    render: (l) => fmtPercent(l.iv, 1),
-    title: (l) =>
-      l.price_source
+    render: (l) => {
+      if (l.iv == null) return fmtPercent(l.iv, 1);
+      if (l.quality?.iv_quality === "low") {
+        return (
+          <span className="font-normal text-ink-soft">
+            {fmtPercent(l.iv, 1)}
+            <span className="ml-0.5 inline-block align-middle" aria-label="هشدار کیفیت قیمت">
+              ⚠
+            </span>
+          </span>
+        );
+      }
+      return <span className="font-semibold text-ink">{fmtPercent(l.iv, 1)}</span>;
+    },
+    title: (l) => {
+      if (l.iv == null) {
+        return l.price_source
+          ? `محاسبه‌شده از ${PRICE_SOURCE_LABEL[l.price_source]}: ${fmtInt(l.price_used)} ریال` +
+            (l.spread_rel == null ? "" : `؛ اسپرد خرید و فروش ${fmtPercent(l.spread_rel, 1)}`)
+          : undefined;
+      }
+      if (l.quality?.iv_quality === "low") {
+        const parts: string[] = [];
+        if (l.price_source) {
+          parts.push(`محاسبه‌شده از ${PRICE_SOURCE_LABEL[l.price_source]}: ${fmtInt(l.price_used)} ریال`);
+        }
+        const reasons: string[] = [];
+        if (l.quality.wide_spread) reasons.push("اسپرد زیاد");
+        if (l.quality.near_floor) reasons.push("قیمت نزدیک کف");
+        if (l.quality.price_not_mid) reasons.push("قیمت وسط نیست");
+        if (reasons.length) parts.push("دلیل: " + reasons.join("، "));
+        return parts.length ? parts.join("؛ ") : undefined;
+      }
+      return l.price_source
         ? `محاسبه‌شده از ${PRICE_SOURCE_LABEL[l.price_source]}: ${fmtInt(l.price_used)} ریال` +
           (l.spread_rel == null ? "" : `؛ اسپرد خرید و فروش ${fmtPercent(l.spread_rel, 1)}`)
-        : undefined,
+        : undefined;
+    },
   },
   {
     key: "delta",
