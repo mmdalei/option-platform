@@ -143,8 +143,7 @@ const COLUMNS: Column[] = [
   {
     key: "symbol",
     label: "نماد",
-    hint: "نماد قرارداد",
-    greeksOnly: true,
+    hint: "نماد کامل قرارداد",
     render: (l) => l.symbol,
   },
 ];
@@ -295,7 +294,10 @@ function HeaderCell({ column }: { column: Column }) {
     <th
       scope="col"
       title={column.hint}
-      className="sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2 text-center text-[11px] font-medium text-ink-soft shadow-sticky"
+      className={cn(
+        "sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2 text-center text-[11px] font-medium text-ink-soft shadow-sticky",
+        column.key === "symbol" && "min-w-[12rem]",
+      )}
     >
       {column.label}
     </th>
@@ -364,6 +366,7 @@ function SideCells({
             title={column.title?.(leg)}
             className={cn(
               "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums text-ink transition-all duration-100",
+              column.key === "symbol" && "min-w-[12rem]",
               tint,
               border,
               "group-hover:bg-ledger/60 group-hover:shadow-[inset_0_0_0_9999px_rgba(23,28,25,0.03)]",

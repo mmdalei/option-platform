@@ -36,8 +36,16 @@ Base for next step: wip/agents-md-v3 (until the Owner merges it into wip/baselin
 ### Phase 4: Full IV/data trust
 - [ ] OTM-side IV, per-underlying weighted IV, per-underlying rate override, historical volatility, parity tool, replay/symbols wiring.
 
+## Completed step: Phase 1.1 implementation (visual acceptance pending)
+- Goal: show both option symbols in Base and Greeks modes, giving each symbol cell a 12rem minimum width while keeping strike separate.
+- Hats: CEO, Program Manager, User Advocate, UI/UX Designer, QA & Release Reviewer.
+- Files: `frontend/components/OptionChainTable.tsx`, this status file.
+- Checks: `npm run typecheck` passed; `npm run build` passed; `git diff --check` passed.
+- Visual acceptance is not confirmed in the Owner's browser; use the live preview at 1920px and 1440px and check both modes.
+- Risk: wider cells may increase horizontal scrolling, especially in Greeks mode.
+
 ## Open items
-- Symbol column clipping and horizontal scroll are unfixed.
+- Horizontal scroll remains unfixed; visual confirmation of symbol visibility and no overlap is pending Owner screenshot.
 - Spread guard is not built.
 - Price-basis experiment is not run.
 - App run command is unconfirmed by the Owner.
