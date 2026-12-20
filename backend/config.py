@@ -89,6 +89,8 @@ class Settings:
 
     # -- Web --------------------------------------------------------------
     cors_origins: tuple[str, ...] = _csv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    min_sleep_seconds: float = _float("MIN_SLEEP_SECONDS", 0.2)          # never sleep less than this between polls
+    stale_threshold_seconds: float = _float("STALE_THRESHOLD_SECONDS", 30.0)  # age above which the service is "stale"
 
 
 settings = Settings()
