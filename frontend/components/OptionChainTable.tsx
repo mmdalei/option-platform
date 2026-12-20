@@ -21,6 +21,8 @@ interface Column {
   hint: string;
   /** Only shown in the "greeks" view. */
   greeksOnly?: boolean;
+  /** Tailwind width utility for column compression (e.g. "w-[56px]"). */
+  w?: string;
   render: (leg: OptionLeg) => ReactNode;
   /** Cell tooltip with extra detail for that one contract. */
   title?: (leg: OptionLeg) => string | undefined;
@@ -36,23 +38,26 @@ const PRICE_SOURCE_LABEL = {
  * Columns ordered from the strike price outwards to the outer edge.
  * The first column sits next to the strike; the last is at the outer edge.
  *
- * PUT side (left of strike): rendered in this order so the last price is
- * adjacent to the strike and the symbol is at the outer left edge.
- * CALL side (right of strike): rendered reversed so the last price is
- * adjacent to the strike and the symbol is at the outer right edge.
+ * PUT side (left of strike visually): rendered so the last price is adjacent
+ * to the strike and the symbol is at the outer left edge.
+ * CALL side (right of strike visually): rendered so the last price is adjacent
+ * to the strike and the symbol is at the outer right edge.
+ *
+ * The page is dir="rtl", therefore the table column axis is reversed: to show
+ * Put on the left, Strike in the centre and Call on the right VISUALLY, the
+ * DOM order must be Call → Strike → Put (see CALL_SIDE below).
  */
 const COLUMNS: Column[] = [
   {
     key: "last",
     label: "آخرین",
     hint: "آخرین قیمت معامله (ریال)؛ کم‌رنگ یعنی در نشست اخیر معامله نشده",
+    w: "w-[60px]",
     render: (l) =>
       l.traded || l.last == null ? (
         <span className="font-semibold text-ink">{fmtInt(l.last)}</span>
       ) : (
-        <span className="font-normal text-ink-soft">
-          {fmtInt(l.last)}
-        </span>
+        <span className="font-normal text-ink-soft">{fmtInt(l.last)}</span>
       ),
     title: (l) =>
       l.traded
@@ -63,6 +68,7 @@ const COLUMNS: Column[] = [
     key: "chg",
     label: "تغییر",
     hint: "درصد تغییر آخرین قیمت نسبت به دیروز",
+    w: "w-[48px]",
     render: (l) => <Change value={l.change_pct} />,
   },
   {
@@ -70,12 +76,14 @@ const COLUMNS: Column[] = [
     label: "اسپرد",
     hint: "اختلاف نسبی بهترین قیمت خرید و فروش نسبت به میانگین آن‌ها؛ فقط وقتی هر دو سمت دفتر پر است",
     greeksOnly: true,
+    w: "w-[48px]",
     render: (l) => fmtPercent(l.spread_rel, 1),
   },
   {
     key: "ask",
     label: "فروش",
     hint: "بهترین قیمت سفارش فروش",
+    w: "w-[56px]",
     render: (l) => fmtInt(l.ask),
     title: (l) => (l.ask_volume ? `حجم صف فروش: ${fmtInt(l.ask_volume)}` : undefined),
   },
@@ -83,6 +91,7 @@ const COLUMNS: Column[] = [
     key: "bid",
     label: "خرید",
     hint: "بهترین قیمت سفارش خرید",
+    w: "w-[56px]",
     render: (l) => fmtInt(l.bid),
     title: (l) => (l.bid_volume ? `حجم صف خرید: ${fmtInt(l.bid_volume)}` : undefined),
   },
@@ -90,6 +99,7 @@ const COLUMNS: Column[] = [
     key: "iv",
     label: "IV",
     hint: "نوسان ضمنی سالانه (Implied Volatility)",
+    w: "w-[64px]",
     render: (l) => {
       if (l.iv == null) return fmtPercent(l.iv, 1);
       if (l.quality?.iv_quality === "low") {
@@ -133,6 +143,7 @@ const COLUMNS: Column[] = [
     key: "delta",
     label: "دلتا",
     hint: "تغییر قیمت اختیار (ریال) به ازای یک ریال تغییر قیمت دارایی پایه",
+    w: "w-[56px]",
     render: (l) => fmtDecimal(l.delta, 2),
   },
   {
@@ -140,6 +151,7 @@ const COLUMNS: Column[] = [
     label: "گاما",
     hint: "تغییر دلتا به ازای یک ریال تغییر قیمت دارایی پایه",
     greeksOnly: true,
+    w: "w-[52px]",
     render: (l) => fmtDecimal(l.gamma, 6),
   },
   {
@@ -147,6 +159,7 @@ const COLUMNS: Column[] = [
     label: "تتا",
     hint: "تغییر قیمت اختیار (ریال) با گذشت یک روز",
     greeksOnly: true,
+    w: "w-[52px]",
     render: (l) => fmtDecimal(l.theta, 1),
   },
   {
@@ -154,18 +167,21 @@ const COLUMNS: Column[] = [
     label: "وگا",
     hint: "تغییر قیمت اختیار (ریال) به ازای یک واحد درصد تغییر نوسان",
     greeksOnly: true,
+    w: "w-[52px]",
     render: (l) => fmtDecimal(l.vega, 1),
   },
   {
     key: "volume",
     label: "حجم",
     hint: "حجم معاملات امروز (قرارداد)",
+    w: "w-[56px]",
     render: (l) => fmtInt(l.volume),
   },
   {
     key: "oi",
     label: "موقعیت باز",
     hint: "موقعیت‌های باز (Open Interest)",
+    w: "w-[56px]",
     render: (l) => fmtInt(l.open_interest),
     title: (l) =>
       l.oi_change == null
@@ -177,9 +193,13 @@ const COLUMNS: Column[] = [
     label: "نماد",
     hint: "نماد قرارداد",
     greeksOnly: true,
+    w: "w-[56px]",
     render: (l) => l.symbol,
   },
 ];
+
+/** Which side of the strike the Call block occupies visually. */
+export const CALL_SIDE: "left" | "right" = "right";
 
 /** Background tint of a cell by moneyness. */
 const MONEY_TINT: Record<Moneyness, string> = {
@@ -214,8 +234,8 @@ export default function OptionChainTable({ data, error = null }: Props) {
 
   const columns = COLUMNS.filter((c) => mode === "greeks" || !c.greeksOnly);
 
-  // In RTL (Persian): Put on the left, Strike in the centre, Call on the right.
-  // The call side is rendered reversed so its last price sits next to the strike.
+  // DOM order: Call → Strike → Put. Under dir="rtl" this renders visually as
+  // Put (left) → Strike (centre) → Call (right).
   const putColumns = columns;
   const callColumns = [...columns].reverse();
   const colSpan = columns.length * 2 + 1;
@@ -250,40 +270,78 @@ export default function OptionChainTable({ data, error = null }: Props) {
         aria-label="جدول زنجیره قراردادها"
         className="max-h-[68vh] overflow-auto rounded-xl border border-rule bg-panel shadow-sm"
       >
-        <table className="w-full border-separate border-spacing-0 text-[13px]">
+        <table className="w-full border-separate border-spacing-0 text-[12px]">
           <caption className="sr-only">
             زنجیره اختیار معامله {data.underlying.symbol}؛ اختیار خرید در سمت راست و اختیار فروش در سمت چپ، قیمت اعمال در مرکز
           </caption>
           <thead className="[&_tr]:sticky [&_tr]:top-0 [&_tr]:z-20">
             <tr>
-              <th
-                colSpan={putColumns.length}
-                className="sticky top-0 z-10 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-itm-strong bg-itm px-3 text-center text-[12px] font-bold text-ink shadow-sticky"
-              >
-                اتخاذ فروش (Put)
-              </th>
-              <th
-                rowSpan={2}
-                scope="col"
-                className="sticky top-0 z-30 whitespace-nowrap border-x border-b border-t-2 border-x-rule-strong border-b-rule border-t-ink bg-ledger px-4 text-center text-[13px] font-bold text-ink shadow-sticky"
-                style={{ left: "50%", transform: "translateX(-50%)" }}
-              >
-                قیمت اعمال
-              </th>
-              <th
-                colSpan={callColumns.length}
-                className="sticky top-0 z-10 h-10 whitespace-nowrap border-b border-t-2 border-b-rule border-t-otm-strong bg-otm px-3 text-center text-[12px] font-bold text-ink shadow-sticky"
-              >
-                اتخاذ خرید (Call)
-              </th>
+              {CALL_SIDE === "right" ? (
+                <>
+                  <th
+                    colSpan={callColumns.length}
+                    className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-ink bg-ledger px-2 text-center text-[12px] font-bold text-ink"
+                  >
+                    اتخاذ خرید (Call)
+                  </th>
+                  <th
+                    rowSpan={2}
+                    scope="col"
+                    className="whitespace-nowrap border-x border-b border-t-2 border-x-rule-strong border-b-rule border-t-ink bg-ledger px-2 text-center text-[13px] font-bold text-ink w-[68px]"
+                  >
+                    قیمت اعمال
+                  </th>
+                  <th
+                    colSpan={putColumns.length}
+                    className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-ink bg-ledger px-2 text-center text-[12px] font-bold text-ink"
+                  >
+                    اتخاذ فروش (Put)
+                  </th>
+                </>
+              ) : (
+                <>
+                  <th
+                    colSpan={putColumns.length}
+                    className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-ink bg-ledger px-2 text-center text-[12px] font-bold text-ink"
+                  >
+                    اتخاذ فروش (Put)
+                  </th>
+                  <th
+                    rowSpan={2}
+                    scope="col"
+                    className="whitespace-nowrap border-x border-b border-t-2 border-x-rule-strong border-b-rule border-t-ink bg-ledger px-2 text-center text-[13px] font-bold text-ink w-[68px]"
+                  >
+                    قیمت اعمال
+                  </th>
+                  <th
+                    colSpan={callColumns.length}
+                    className="sticky top-0 z-20 h-10 whitespace-nowrap border-b border-b-rule border-t-2 border-t-ink bg-ledger px-2 text-center text-[12px] font-bold text-ink"
+                  >
+                    اتخاذ خرید (Call)
+                  </th>
+                </>
+              )}
             </tr>
             <tr>
-              {putColumns.map((c) => (
-                <HeaderCell key={`put-${c.key}`} column={c} />
-              ))}
-              {callColumns.map((c) => (
-                <HeaderCell key={`call-${c.key}`} column={c} />
-              ))}
+              {CALL_SIDE === "right" ? (
+                <>
+                  {callColumns.map((c) => (
+                    <HeaderCell key={`call-${c.key}`} column={c} />
+                  ))}
+                  {putColumns.map((c) => (
+                    <HeaderCell key={`put-${c.key}`} column={c} />
+                  ))}
+                </>
+              ) : (
+                <>
+                  {putColumns.map((c) => (
+                    <HeaderCell key={`put-${c.key}`} column={c} />
+                  ))}
+                  {callColumns.map((c) => (
+                    <HeaderCell key={`call-${c.key}`} column={c} />
+                  ))}
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -327,7 +385,10 @@ function HeaderCell({ column }: { column: Column }) {
     <th
       scope="col"
       title={column.hint}
-      className="sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2 text-center text-[11px] font-medium text-ink-soft shadow-sticky"
+      className={cn(
+        "sticky top-10 z-20 h-8 whitespace-nowrap border-b border-rule bg-paper px-1 text-center text-[11px] font-medium text-ink-soft shadow-sticky",
+        column.w,
+      )}
     >
       {column.label}
     </th>
@@ -343,24 +404,41 @@ function ChainTr({
   putColumns: Column[];
   callColumns: Column[];
 }) {
+  // Render Call → Strike → Put in DOM so that dir="rtl" shows Put left / Strike
+  // centre / Call right visually (CALL_SIDE = "right").
+  const callSide = <SideCells leg={row.call} columns={callColumns} side="call" />;
+  const putSide = <SideCells leg={row.put} columns={putColumns} side="put" />;
+  const strikeCell = (
+    <th
+      scope="row"
+      className={cn(
+        "whitespace-nowrap border-x border-b border-x-rule-strong border-b-rule px-2 py-2 text-center font-bold tabular-nums text-ink transition-colors duration-100 w-[68px]",
+        row.is_atm ? "bg-atm-strong" : "bg-ledger group-hover:bg-ledger/80",
+      )}
+    >
+      {fmtInt(row.strike)}
+      {row.is_atm && (
+        <span className="mt-0.5 block text-[10px] font-medium leading-3 text-ink-soft">
+          سر به سر
+        </span>
+      )}
+    </th>
+  );
   return (
     <tr className="group transition-colors duration-100 hover:bg-ledger/40">
-      <SideCells leg={row.put} columns={putColumns} side="put" />
-      <th
-        scope="row"
-        className={cn(
-          "sticky left-1/2 -translate-x-1/2 z-30 whitespace-nowrap border-x border-b border-x-rule-strong border-b-rule px-3.5 py-2.5 text-center font-bold tabular-nums text-ink transition-colors duration-100",
-          row.is_atm ? "bg-atm-strong" : "bg-ledger group-hover:bg-ledger/80",
-        )}
-      >
-        {fmtInt(row.strike)}
-        {row.is_atm && (
-          <span className="mt-0.5 block text-[10px] font-medium leading-3 text-ink-soft">
-            سر به سر
-          </span>
-        )}
-      </th>
-      <SideCells leg={row.call} columns={callColumns} side="call" />
+      {CALL_SIDE === "right" ? (
+        <>
+          {callSide}
+          {strikeCell}
+          {putSide}
+        </>
+      ) : (
+        <>
+          {putSide}
+          {strikeCell}
+          {callSide}
+        </>
+      )}
     </tr>
   );
 }
@@ -379,7 +457,7 @@ function SideCells({
     return (
       <td
         colSpan={columns.length}
-        className="border-b border-rule/70 bg-panel px-2 py-2 text-center text-ink-soft transition-colors duration-100 group-hover:bg-paper/50"
+        className="border-b border-rule/70 bg-panel px-1 py-2 text-center text-ink-soft transition-colors duration-100 group-hover:bg-paper/50"
       >
         {DASH}
       </td>
@@ -395,7 +473,8 @@ function SideCells({
             key={`${side}-${column.key}`}
             title={column.title?.(leg)}
             className={cn(
-              "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums text-ink transition-all duration-100",
+              "whitespace-nowrap border-b px-1.5 py-2 text-center tabular-nums text-[12px] text-ink transition-all duration-100",
+              column.w,
               tint,
               border,
               "group-hover:bg-ledger/60 group-hover:shadow-[inset_0_0_0_9999px_rgba(23,28,25,0.03)]",
