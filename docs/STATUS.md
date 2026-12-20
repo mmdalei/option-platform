@@ -14,7 +14,7 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - [ ] 1.1 Symbol columns: full symbol visible at 1920px and 1440px, no overlap with strike.
 - [ ] 1.2 Scroll: Base mode no horizontal scroll at 1920px; Greeks mode minimal; headers and strike stay visible.
 - [x] 1.3 Gamma scaled (x10^-6) with a header note.
-- [ ] 1.4 Trust Gate: read-only comparison of IV using mid / last-if-traded-else-ask / ask by underlying and expiry, call-put gap, traded vs untraded; then `iv_max_spread` guard with real-row tests (bid 1 / ask 299 gives no IV; bid 130834 / ask 135000 uses mid).
+- [ ] 1.4 Trust Gate: read-only price-basis experiment completed on the supplied 2026-12-20 snapshot; spread guard and required edge tests still await Owner approval of the provisional 0.50 threshold.
 - [ ] 1.5 Hierarchy: traded and valid contracts prominent, dead ones dimmed; stale/empty/error states; short legend.
 - [ ] 1.6 Scanning: jump to ATM, remember last underlying and expiry.
 
@@ -60,10 +60,21 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - Visual acceptance is not confirmed in the Owner's browser; use the live preview at 1920px and 1440px and check both modes.
 - Risk: wider cells may increase horizontal scrolling, especially in Greeks mode.
 
+## Completed step: Phase 1.4(i) read-only price-basis experiment; guard pending
+- Hats: CEO, Program Manager, Quant, Data Engineer, QA & Release Reviewer, Risk & Compliance.
+- Files: `backend/tools/audit/compare_iv_price_bases.py`, `backend/tests/test_iv_price_basis_audit.py`, `backend/tests/fixtures/tsetmc_rows_20261220.json`, this status file.
+- Sample: Owner-provided TSETMC snapshot, 1,246 raw rows / 2,492 legs, 2026-12-20 20:34 Tehran time (after market hours); fixture contains 5 unmodified raw rows.
+- Results (r=30%, q=0, 365-day basis, spot=last): mid 541/2,492 IVs; last-if-traded-else-ask 677/2,492; ask 650/2,492.
+- Traded/untraded IV counts: mid 416/125; last-if-traded-else-ask 518/159; ask 491/159. Matched-strike call-minus-put gaps: mid +17.10 pp (75 traded, +112.90 pp across 5 untraded); last-if-traded-else-ask +30.27 pp (102, +96.92 pp across 7); ask +18.01 pp (90, +96.92 pp across 7).
+- Checks: full backend suite 224 passed; read-only audit ran; `git diff --check` passed. No production pricing default or formula changed.
+- Risk: sample is after-hours; untraded call-put gaps use only 5-7 matched strikes and are not decision-grade.
+- Owner decision needed before adding provisional `iv_max_spread=0.50` default.
+
 ## Open items
 - Horizontal scroll remains unfixed; visual confirmation of symbol visibility and no overlap is pending Owner screenshot.
-- Spread guard is not built.
-- Price-basis experiment is not run.
+- Price-basis experiment is complete; Owner review is required before any price-basis default change.
+- Spread guard is not built; Owner approval of provisional `iv_max_spread=0.50` is needed before introducing that default.
+- The exact bid/ask examples (1/299 and 130834/135000) were not present in the supplied snapshot; a real wide untraded example was bid 1 / ask 172000.
 - App run command is unconfirmed by the Owner.
 
 ## Decisions
