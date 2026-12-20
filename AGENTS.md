@@ -98,3 +98,10 @@ Phase 2: Strategy Lab foundations
 Phase 3: Competitor parity for one trader
 Theoretical price and "bubble" column; saved filters/watchlist; multi-leg payoff upgrade; IV history chart and IV Rank (needs months of stored data: say so); alerts.
 Phase 4: Full IV/data trust (see section 7)
+
+## 9. Skills
+Before the matching task, read the file:
+- .agents/skills/ui-visual-check/SKILL.md: any frontend change
+- .agents/skills/owner-report-fa/SKILL.md: every report or instruction to the Owner
+- .agents/skills/market-sample-workflow/SKILL.md: any step that needs real TSETMC rows
+- .agents/skills/quant-verification/SKILL.md: any change in pricing, IV, Greeks or price selection

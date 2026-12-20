@@ -7,7 +7,7 @@
 - `wip/refactor-config-literals` — `881c79e9c508d8c3fc2a35711dcdbd1ae55aa946`
 
 ## Base for next step
-Base for next step: wip/agents-md-v3 (until the Owner merges it into wip/baseline-2026-12-19, then that branch)
+Base for next step: wip/skills-v1 (until the Owner merges it)
 
 ## Roadmap checklist (section 8)
 ### Phase 1: Board UX + Trust Gate slice
