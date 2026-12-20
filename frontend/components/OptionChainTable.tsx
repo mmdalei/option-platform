@@ -121,10 +121,10 @@ const COLUMNS: Column[] = [
   },
   {
     key: "gamma",
-    label: "گاما",
-    hint: "تغییر دلتا به ازای یک ریال تغییر قیمت دارایی پایه",
+    label: "گاما (×۱۰⁻⁶)",
+    hint: "تغییر دلتا به ازای یک ریال تغییر قیمت دارایی پایه؛ مقدار نمایش‌داده‌شده برابر گامای واقعی ضرب‌در یک‌میلیون است",
     greeksOnly: true,
-    render: (l) => fmtDecimal(l.gamma, 6),
+    render: (l) => fmtDecimal(l.gamma == null ? null : l.gamma * 1_000_000, 2),
   },
   {
     key: "theta",

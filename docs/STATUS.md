@@ -13,7 +13,7 @@ Base for next step: wip/agents-md-v3 (until the Owner merges it into wip/baselin
 ### Phase 1: Board UX + Trust Gate slice
 - [ ] 1.1 Symbol columns: full symbol visible at 1920px and 1440px, no overlap with strike.
 - [ ] 1.2 Scroll: Base mode no horizontal scroll at 1920px; Greeks mode minimal; headers and strike stay visible.
-- [ ] 1.3 Gamma scaled (x10^-6) with a header note.
+- [x] 1.3 Gamma scaled (x10^-6) with a header note.
 - [ ] 1.4 Trust Gate: read-only comparison of IV using mid / last-if-traded-else-ask / ask by underlying and expiry, call-put gap, traded vs untraded; then `iv_max_spread` guard with real-row tests (bid 1 / ask 299 gives no IV; bid 130834 / ask 135000 uses mid).
 - [ ] 1.5 Hierarchy: traded and valid contracts prominent, dead ones dimmed; stale/empty/error states; short legend.
 - [ ] 1.6 Scanning: jump to ATM, remember last underlying and expiry.
@@ -35,6 +35,14 @@ Base for next step: wip/agents-md-v3 (until the Owner merges it into wip/baselin
 
 ### Phase 4: Full IV/data trust
 - [ ] OTM-side IV, per-underlying weighted IV, per-underlying rate override, historical volatility, parity tool, replay/symbols wiring.
+
+## Completed step: Phase 1.3 (Gamma display scale)
+- Goal: display Gamma in millionths with an explicit scale note, avoiding tiny unreadable decimals.
+- Hats: CEO, Program Manager, User Advocate, Quant, UI/UX Designer, QA & Release Reviewer.
+- Files: `frontend/components/OptionChainTable.tsx`, this status file.
+- Acceptance: displayed value equals backend Gamma multiplied by 1,000,000; header and tooltip explain the scale; no pricing formula changes.
+- Checks: `npm run typecheck`, `npm run build`, and `git diff --check` passed.
+- Risk: visual interpretation of the scale note still benefits from the Owner's screenshot.
 
 ## Completed step: Phase 1.2 implementation (visual acceptance pending)
 - Goal: compact column widths and fixed table layout to control horizontal overflow; headers and strike retain sticky positioning.
