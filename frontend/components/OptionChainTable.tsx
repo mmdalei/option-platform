@@ -32,6 +32,22 @@ const PRICE_SOURCE_LABEL = {
   close: "قیمت پایانی",
 } as const;
 
+const COLUMN_WIDTH: Record<string, string> = {
+  last: "w-[4.25rem]",
+  chg: "w-[3.75rem]",
+  spread: "w-[3.75rem]",
+  ask: "w-[3.75rem]",
+  bid: "w-[3.75rem]",
+  iv: "w-[3.5rem]",
+  delta: "w-[3.5rem]",
+  gamma: "w-[3.75rem]",
+  theta: "w-[3.75rem]",
+  vega: "w-[3.75rem]",
+  volume: "w-[4.25rem]",
+  oi: "w-[4.5rem]",
+  symbol: "w-48 min-w-[12rem]",
+};
+
 /**
  * Columns ordered from the strike price outwards to the outer edge.
  * The first column sits next to the strike; the last is at the outer edge.
@@ -217,7 +233,7 @@ export default function OptionChainTable({ data, error = null }: Props) {
         aria-label="جدول زنجیره قراردادها"
         className="max-h-[68vh] overflow-auto rounded-xl border border-rule bg-panel shadow-sm"
       >
-        <table className="w-full border-separate border-spacing-0 text-[13px]">
+        <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
           <caption className="sr-only">
             زنجیره اختیار معامله {data.underlying.symbol}؛ اختیار خرید در سمت راست و اختیار فروش در سمت چپ، قیمت اعمال در مرکز
           </caption>
@@ -296,7 +312,7 @@ function HeaderCell({ column }: { column: Column }) {
       title={column.hint}
       className={cn(
         "sticky top-10 z-20 h-9 whitespace-nowrap border-b border-rule bg-paper px-2 text-center text-[11px] font-medium text-ink-soft shadow-sticky",
-        column.key === "symbol" && "min-w-[12rem]",
+        COLUMN_WIDTH[column.key],
       )}
     >
       {column.label}
@@ -366,7 +382,7 @@ function SideCells({
             title={column.title?.(leg)}
             className={cn(
               "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums text-ink transition-all duration-100",
-              column.key === "symbol" && "min-w-[12rem]",
+              COLUMN_WIDTH[column.key],
               tint,
               border,
               "group-hover:bg-ledger/60 group-hover:shadow-[inset_0_0_0_9999px_rgba(23,28,25,0.03)]",
