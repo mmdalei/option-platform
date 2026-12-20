@@ -209,7 +209,7 @@ def build_market(snapshot: MarketSnapshot, params: PricingParams, today: date | 
         closest = min(strikes, key=lambda k: abs(k - spot)) if spot else None
 
         rows: list[dict] = []
-        contract_size = 1000
+        contract_size = settings.default_contract_size
         for strike in strikes:
             row: dict = {"strike": strike, "is_atm": strike == closest, "call": None, "put": None}
             for kind, quote in by_strike[strike].items():

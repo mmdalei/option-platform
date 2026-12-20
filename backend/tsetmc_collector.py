@@ -34,7 +34,7 @@ from typing import Any, Literal
 
 import httpx
 
-from config import Settings
+from config import Settings, settings
 
 log = logging.getLogger("collector")
 
@@ -199,7 +199,7 @@ def _parse_row(row: dict, today: date) -> tuple[Underlying, list[OptionQuote]]:
     strike = float(row["strikePrice"])
     if strike <= 0:
         raise ValueError("non-positive strike")
-    contract_size = int(float(row.get("contractSize") or 1000))
+    contract_size = int(float(row.get("contractSize") or settings.default_contract_size))
     expiry = _resolve_expiry(
         row.get("endDate"), (row.get("lVal30_C"), row.get("lVal30_P")), row.get("remainedDay"), today
     )
