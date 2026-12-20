@@ -88,8 +88,20 @@ class RawStore:
 
         stamp = fetched_at.astimezone(timezone.utc).strftime("%H%M%S.%f")[:-3] + "Z"
         gz_name = f"{stamp}.json.gz"
-        tmp_name = f".{gz_name}.tmp-{os.getpid()}"
         gz_path = day_dir / gz_name
+
+        # اگر نام فایل تکراری باشد (دو poll در یک میلی‌ثانیه)، پسوند یکتا اضافه کن
+        # تا آرشیو هرگز داده را overwrite نکند.
+        if gz_path.exists():
+            counter = 1
+            while True:
+                gz_name = f"{stamp}-{counter}.json.gz"
+                gz_path = day_dir / gz_name
+                if not gz_path.exists():
+                    break
+                counter += 1
+
+        tmp_name = f".{gz_name}.tmp-{os.getpid()}"
         tmp_path = day_dir / tmp_name
 
         sha = hashlib.sha256(gz).hexdigest()

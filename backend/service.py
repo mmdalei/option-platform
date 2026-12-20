@@ -98,6 +98,7 @@ class MarketService:
         self._first_poll: float | None = None         # time.monotonic() of the first poll
         self._last_change: float | None = None        # time.monotonic() of the last observed change
         self._last_change_at: datetime | None = None  # fetch time of that poll (not market time)
+        self._last_state: dict[str, tuple[float | None, datetime]] = {}  # ins_code -> (last_price, fetched_at)
         self.raw_store = RawStore(                        # M3b: append-only raw feed archive
             source=settings.source,
             root=settings.raw_root,
@@ -137,6 +138,9 @@ class MarketService:
     async def ingest(self, snapshot: MarketSnapshot) -> BuiltMarket:
         built = await asyncio.to_thread(build_market, snapshot, self.params)  # CPU work off the event loop
 
+        # Track per-contract price staleness BEFORE caching so the flag travels with the payload
+        self._track_last_unchanged(built, snapshot.fetched_at)
+
         items = {META_KEY: built.underlyings}
         items.update({chain_key(code, expiry): payload for (code, expiry), payload in built.chains.items()})
         await self.cache.set_many(items, self.settings.cache_ttl)
@@ -149,8 +153,6 @@ class MarketService:
 
         if snapshot.raw is not None:  # M3b: archive the raw feed when it changed
             self.raw_store.maybe_store(snapshot.raw, snapshot.fetched_at, changed)
-
-        self._apply_stale_price(built)
 
         for key in self.hub.keys():  # push only the ladders somebody is watching
             payload = built.chains.get(key)
@@ -198,11 +200,14 @@ class MarketService:
         self._fingerprint = fingerprint
         return changed
 
-    def _apply_stale_price(self, built: BuiltMarket) -> None:
+    def _track_last_unchanged(self, built: BuiltMarket, fetched_at: datetime) -> None:
         """
-        Fill in the stateful ``stale_price`` flag by comparing with the previous
-        poll's state stored in ``Database._last_state``.
+        For each contract, compute how many seconds have passed since the last price change.
+
+        Per-contract state lives in ``self._last_state`` (not in Database).
+        No fixed threshold is applied — the raw seconds value is exposed.
         """
+        now = fetched_at
         for payload in built.chains.values():
             for row in payload["rows"]:
                 for side in ("call", "put"):
@@ -210,14 +215,17 @@ class MarketService:
                     if leg is None:
                         continue
                     ins_code = leg.get("ins_code")
-                    prev = self.db._last_state.get(ins_code)
-                    if prev is None or len(prev) < 2:
-                        continue
-                    # state = (underlying_price, last, bid, ask, volume, open_interest)
-                    prev_last = prev[1]
                     current_last = leg.get("last")
-                    if current_last is not None and current_last == prev_last:
-                        leg.setdefault("quality", {})["stale_price"] = True
+                    prev = self._last_state.get(ins_code)
+                    if prev is not None:
+                        prev_last, prev_at = prev
+                        if current_last == prev_last:
+                            leg.setdefault("quality", {})["last_unchanged_seconds"] = (now - prev_at).total_seconds()
+                        else:
+                            leg.setdefault("quality", {})["last_unchanged_seconds"] = None
+                    else:
+                        leg.setdefault("quality", {})["last_unchanged_seconds"] = None
+                    self._last_state[ins_code] = (current_last, now)
 
     async def _maybe_store_history(self, built: BuiltMarket, ts: datetime) -> None:
         now = time.monotonic()

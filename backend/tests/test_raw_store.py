@@ -135,10 +135,28 @@ def test_demo_and_live_are_isolated(tmp_path):
     demo.maybe_store(PAYLOAD, FETCHED, changed=True)
     live.maybe_store(PAYLOAD, FETCHED, changed=True)
 
-    demo_files = [p for p in tmp_path.rglob("*.json.gz") if "/demo/" in str(p)]
-    live_files = [p for p in tmp_path.rglob("*.json.gz") if "/live/" in str(p)]
+    demo_files = [p for p in tmp_path.rglob("*.json.gz") if "demo" in p.parts]
+    live_files = [p for p in tmp_path.rglob("*.json.gz") if "live" in p.parts]
     assert len(demo_files) == 1
     assert len(live_files) == 1
+
+
+def test_no_overwrite_on_same_name(tmp_path):
+    # دو poll با fetched_at یکسان -> نام فایل یکسان -> دومین فایل پسوند یکتا می‌گیرد
+    store = _fresh(tmp_path, min_interval=0)
+    r1 = store.maybe_store(PAYLOAD, FETCHED, changed=True)
+    assert r1["stored"] is True
+    first_path = r1["path"]
+
+    # همان fetched_at دوباره -> همچنان changed است اما نام فایل قبلی تکراری است
+    r2 = store.maybe_store(DIFFERENT_PAYLOAD, FETCHED, changed=True)
+    assert r2["stored"] is True
+    assert r2["path"] != first_path
+    assert os.path.exists(first_path)  # فایل اول حذف نشده است
+    assert os.path.exists(r2["path"])  # فایل دوم جدید است
+
+    gz_files = [p for p in tmp_path.rglob("*.json.gz")]
+    assert len(gz_files) == 2
 
 
 def test_status_shape(tmp_path):

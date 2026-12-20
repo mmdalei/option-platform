@@ -14,7 +14,7 @@ def compute_liquidity_metrics(
     chains: dict[str, Any],
     *,
     liq_min_volume: int = 1,
-    liq_max_spread: float = 0.10,
+    liq_max_spread: float,
 ) -> dict[str, Any]:
     """
     Aggregate liquidity metrics across all chains.
@@ -36,6 +36,8 @@ def compute_liquidity_metrics(
     tight_spread_contracts = 0
 
     for _key, payload in chains.items():
+        if not isinstance(payload, dict) or "rows" not in payload:
+            continue
         rows = payload.get("rows") or []
         for row in rows:
             for side in ("call", "put"):

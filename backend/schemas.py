@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 Moneyness = Literal["ITM", "ATM", "OTM"]
-IVQuality = Literal["ok", "none"]
+IVQuality = Literal["ok", "low", "none"]  # 'low' موقت pending quality_report
 
 
 class QualityFlags(BaseModel):
@@ -16,7 +16,7 @@ class QualityFlags(BaseModel):
     wide_spread: bool
     near_floor: bool
     price_not_mid: bool
-    stale_price: bool
+    last_unchanged_seconds: float | None
     no_price: bool
     iv_quality: IVQuality
 
