@@ -9,21 +9,28 @@ from __future__ import annotations
 
 from typing import Any
 
+from config import settings
+
 
 def compute_liquidity_metrics(
     chains: dict[str, Any],
     *,
-    liq_min_volume: int = 1,
+    liq_min_volume: int | None = None,
     liq_max_spread: float,
 ) -> dict[str, Any]:
     """
     Aggregate liquidity metrics across all chains.
+
+    liq_min_volume defaults to Settings.liq_min_volume (default 1).
 
     Returns a JSON-serialisable dict:
       total_volume, total_open_interest, total_trades, total_depth,
       avg_spread_rel, traded_contracts, total_contracts, traded_ratio,
       liquid_contracts, tight_spread_contracts
     """
+    if liq_min_volume is None:
+        liq_min_volume = settings.liq_min_volume
+
     total_volume = 0
     total_open_interest = 0
     total_trades = 0
