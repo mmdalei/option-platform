@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from calculator import greeks, implied_volatility, year_fraction
+from config import settings
 from quality import compute_flags, flags_to_dict
 from tsetmc_collector import MarketSnapshot, OptionQuote, Underlying, tehran_today
 
@@ -25,8 +26,8 @@ class PricingParams:
     iv_price_source: str = "mid"            # which premium feeds the IV solver: mid | last | close
     underlying_price_source: str = "last"   # which underlying price is "spot": last | close
     atm_band: float = 0.01                  # |K/S - 1| below this counts as at-the-money
-    spread_wide: float = 0.05               # quality flag: relative spread above this -> wide_spread
-    price_floor: float = 100.0              # quality flag: price at/below this -> near_floor
+    spread_wide: float = settings.spread_wide          # quality flag: relative spread above this -> wide_spread
+    price_floor: float = settings.price_floor          # quality flag: price at/below this -> near_floor
 
 
 @dataclass(slots=True)
