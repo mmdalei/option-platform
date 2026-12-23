@@ -84,6 +84,7 @@ class Settings:
     dividend_yield: float = _float("DIVIDEND_YIELD", 0.0)
     day_count: int = _int("DAY_COUNT", 365)
     iv_price_source: str = _str("IV_PRICE_SOURCE", "mid").lower()                  # mid | last | close
+    iv_max_spread: float = _float("IV_MAX_SPREAD", 0.50)             # max relative book spread permitted for IV
     underlying_price_source: str = _str("UNDERLYING_PRICE_SOURCE", "last").lower() # last | close
     atm_band: float = _float("ATM_BAND", 0.01)                    # |K/S - 1| below this -> ATM
 

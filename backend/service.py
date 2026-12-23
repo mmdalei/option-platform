@@ -82,6 +82,7 @@ class MarketService:
             dividend_yield=settings.dividend_yield,
             day_count=settings.day_count,
             iv_price_source=settings.iv_price_source,
+            iv_max_spread=settings.iv_max_spread,
             underlying_price_source=settings.underlying_price_source,
             atm_band=settings.atm_band,
             spread_wide=settings.spread_wide,

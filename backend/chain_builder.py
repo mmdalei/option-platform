@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from calculator import greeks, implied_volatility, year_fraction
+from config import settings
 from quality import compute_flags, flags_to_dict
 from tsetmc_collector import MarketSnapshot, OptionQuote, Underlying, tehran_today
 
@@ -23,6 +24,7 @@ class PricingParams:
     dividend_yield: float = 0.0
     day_count: int = 365
     iv_price_source: str = "mid"            # which premium feeds the IV solver: mid | last | close
+    iv_max_spread: float = settings.iv_max_spread  # max relative book spread permitted for IV
     underlying_price_source: str = "last"   # which underlying price is "spot": last | close
     atm_band: float = 0.01                  # |K/S - 1| below this counts as at-the-money
     spread_wide: float = 0.05               # quality flag: relative spread above this -> wide_spread
@@ -108,7 +110,11 @@ def relative_spread(bid: float | None, ask: float | None) -> float | None:
 def _leg_payload(
     quote: OptionQuote, spot: float | None, years: float, closest: float | None, p: PricingParams
 ) -> dict:
+    spread = relative_spread(quote.bid, quote.ask)
     price, source = pick_option_price(quote, p.iv_price_source)
+    if spread is not None and spread > p.iv_max_spread:
+        # A premium from a very wide two-sided book is not reliable enough for IV.
+        price, source = None, None
     iv = None
     g = None
     if spot and price and years > 0:
@@ -131,7 +137,7 @@ def _leg_payload(
         "change_pct": _pct_change(quote.last, quote.yesterday) if quote.volume > 0 else None,
         "bid": quote.bid,
         "ask": quote.ask,
-        "spread_rel": _round(relative_spread(quote.bid, quote.ask), 4),
+        "spread_rel": _round(spread, 4),
         "bid_volume": quote.bid_volume,
         "ask_volume": quote.ask_volume,
         "volume": quote.volume,
@@ -157,7 +163,7 @@ def _leg_payload(
                 price_used=price,
                 price_source=source,
                 iv=iv,
-                spread_rel=_round(relative_spread(quote.bid, quote.ask), 4),
+                spread_rel=_round(spread, 4),
                 spread_wide=p.spread_wide,
                 price_floor=p.price_floor,
             ),
@@ -243,6 +249,7 @@ def build_market(snapshot: MarketSnapshot, params: PricingParams, today: date | 
                 "risk_free_rate": params.risk_free_rate,
                 "dividend_yield": params.dividend_yield,
                 "iv_price_source": params.iv_price_source,
+                "iv_max_spread": params.iv_max_spread,
                 "underlying_price_source": params.underlying_price_source,
             },
             "rows": rows,
