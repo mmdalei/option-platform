@@ -258,12 +258,31 @@ export default function OptionChainTable({ data, error = null }: Props) {
         })();
 
   const riskFree = Number(data.params.risk_free_rate);
+  const hasAtmRow = data.rows.some((row) => row.is_atm);
+  const jumpToAtm = () => {
+    const target = document.getElementById("option-chain-atm-strike");
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    target.focus({ preventScroll: true });
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Legend />
-        <ModeToggle mode={mode} onChange={setMode} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={jumpToAtm}
+            disabled={!hasAtmRow}
+            aria-controls="option-chain-table-region"
+            title="رفتن به سطر نزدیک‌ترین قیمت اعمال به دارایی پایه"
+            className="inline-flex min-h-10 items-center rounded-md border border-rule-strong bg-panel px-3.5 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-ledger disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            پرش به نزدیک‌ترین قیمت اعمال
+          </button>
+          <ModeToggle mode={mode} onChange={setMode} />
+        </div>
       </div>
 
       {error && (
@@ -273,6 +292,7 @@ export default function OptionChainTable({ data, error = null }: Props) {
       )}
 
       <div
+        id="option-chain-table-region"
         role="region"
         aria-label="جدول زنجیره قراردادها"
         className="max-h-[68vh] overflow-auto rounded-xl border border-rule bg-panel shadow-sm"
@@ -377,6 +397,8 @@ function ChainTr({
     <tr className="group transition-colors duration-100 hover:bg-ledger/40">
       <SideCells leg={row.put} columns={putColumns} side="put" />
       <th
+        id={row.is_atm ? "option-chain-atm-strike" : undefined}
+        tabIndex={row.is_atm ? -1 : undefined}
         scope="row"
         className={cn(
           "sticky left-1/2 -translate-x-1/2 z-30 whitespace-nowrap border-x border-b border-x-rule-strong border-b-rule px-3.5 py-2.5 text-center font-bold tabular-nums text-ink transition-colors duration-100",

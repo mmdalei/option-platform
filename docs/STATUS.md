@@ -60,6 +60,15 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - Visual acceptance is not confirmed in the Owner's browser; use the live preview at 1920px and 1440px and check both modes.
 - Risk: wider cells may increase horizontal scrolling, especially in Greeks mode.
 
+## Completed step: Phase 1.6 implementation (visual acceptance pending)
+- Goal: add a one-click jump to the nearest-to-spot strike and remember the last valid underlying/expiry across visits.
+- Hats: CEO, Program Manager, User Advocate, UI/UX Designer, QA & Release Reviewer.
+- Files: `frontend/components/OptionChainTable.tsx`, `frontend/components/OptionChainView.tsx`, this status file.
+- URL selections remain explicit/shareable; absent URL selection restores saved browser choice, falling back to the first available underlying/expiry if stale.
+- ATM button scrolls to and focuses the marked strike row; it is disabled if no ATM row exists.
+- Checks: `npm run typecheck` and `npm run build` passed; demo API health returned `ok`, `demo`, 198 contracts; `/option-chain` and `/api/underlyings` returned HTTP 200; `git diff --check` passed.
+- Browser measurement: not measured; Playwright is absent and no dependency was added. Visual acceptance pending screenshot at 1920px and checks at 1440px.
+
 ## Completed step: Phase 1.5 implementation (visual acceptance pending)
 - Goal: emphasize traded/valid legs; dim untraded or backend-flagged legs; show reasons in tooltips and accessible symbol text; extend the short legend.
 - Hats: CEO, Program Manager, User Advocate, UI/UX Designer, QA & Release Reviewer, Risk & Compliance.
@@ -89,7 +98,7 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - Owner approved the provisional `iv_max_spread=0.50` default for initial use; no price-basis default was changed.
 
 ## Open items
-- Horizontal scroll and visual acceptance of symbol visibility/hierarchy remain pending Owner screenshots at 1920px and 1440px.
+- Visual acceptance of symbol visibility, hierarchy, ATM jump, and remembered selection remains pending Owner checks at 1920px and 1440px.
 - Price-basis experiment is complete; Owner review is required before any price-basis default change.
 - The exact bid/ask examples (1/299 and 130834/135000) were not present in the supplied snapshot; they are covered by explicit synthetic edge tests. A real wide untraded example (bid 1 / ask 172000) is covered by the fixture.
 - Strict 1e-6 IV round-trip check is unresolved for 20/120 low-vega/extreme-moneyness cases; do not change the solver as part of this guard step.
