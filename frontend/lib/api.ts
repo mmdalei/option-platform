@@ -1,6 +1,6 @@
 /** Types mirror backend/schemas.py. Prices are Rials; `iv` is a fraction (0.55 = 55 %). */
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 export const WS_URL = API_URL.replace(/^http/, "ws");
 
 export type Moneyness = "ITM" | "ATM" | "OTM";

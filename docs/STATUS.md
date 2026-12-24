@@ -60,6 +60,15 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - Visual acceptance is not confirmed in the Owner's browser; use the live preview at 1920px and 1440px and check both modes.
 - Risk: wider cells may increase horizontal scrolling, especially in Greeks mode.
 
+## Completed step: Phase 1.5 implementation (visual acceptance pending)
+- Goal: emphasize traded/valid legs; dim untraded or backend-flagged legs; show reasons in tooltips and accessible symbol text; extend the short legend.
+- Hats: CEO, Program Manager, User Advocate, UI/UX Designer, QA & Release Reviewer, Risk & Compliance.
+- Files: `frontend/components/OptionChainTable.tsx`, `frontend/lib/api.ts`, `frontend/hooks/useOptionChain.ts`, `frontend/next.config.mjs`, this status file.
+- Quality state uses only backend-provided flags; no thresholds or quality rules were added to the frontend.
+- Checks: `npm run typecheck` and `npm run build` passed; demo API returned `/api/health` with source `demo` and `/api/underlyings` with 3 underlyings; `git diff --check` passed.
+- Browser measurement: not measured; Playwright was absent and no dependency was added. The demo preview is running.
+- Visual acceptance remains pending at 1920x1080 and 1440x900, Base and Greeks modes.
+
 ## Completed step: Phase 1.4(ii) configurable IV spread guard
 - Goal: apply the Owner-approved provisional 50% relative-spread cap before IV calculation.
 - Hats: CEO, Program Manager, Quant, Data Engineer, QA & Release Reviewer, Risk & Compliance.
@@ -80,7 +89,7 @@ Base for next step: wip/skills-v1 (until the Owner merges it)
 - Owner approved the provisional `iv_max_spread=0.50` default for initial use; no price-basis default was changed.
 
 ## Open items
-- Horizontal scroll remains unfixed; visual confirmation of symbol visibility and no overlap is pending Owner screenshot.
+- Horizontal scroll and visual acceptance of symbol visibility/hierarchy remain pending Owner screenshots at 1920px and 1440px.
 - Price-basis experiment is complete; Owner review is required before any price-basis default change.
 - The exact bid/ask examples (1/299 and 130834/135000) were not present in the supplied snapshot; they are covered by explicit synthetic edge tests. A real wide untraded example (bid 1 / ask 172000) is covered by the fixture.
 - Strict 1e-6 IV round-trip check is unresolved for 20/120 low-vega/extreme-moneyness cases; do not change the solver as part of this guard step.

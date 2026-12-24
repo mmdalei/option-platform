@@ -159,8 +159,14 @@ const COLUMNS: Column[] = [
   {
     key: "symbol",
     label: "نماد",
-    hint: "نماد کامل قرارداد",
-    render: (l) => l.symbol,
+    hint: "نماد کامل قرارداد؛ نشان کنار نماد کیفیت داده را مشخص می‌کند",
+    render: (l) => (
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", legStatusDot(l))} />
+        {l.symbol}
+        <span className="sr-only">، {legStatusLabel(l)}</span>
+      </span>
+    ),
   },
 ];
 
@@ -177,6 +183,44 @@ const MONEY_BORDER: Record<Moneyness, string> = {
   ATM: "border-atm-strong",
   OTM: "border-otm-strong",
 };
+
+function isLegSubdued(leg: OptionLeg): boolean {
+  const quality = leg.quality;
+  return (
+    !leg.traded ||
+    quality === null ||
+    quality.iv_quality !== "ok" ||
+    quality.wide_spread ||
+    quality.near_floor ||
+    quality.no_book
+  );
+}
+
+function legStatusLabel(leg: OptionLeg): string {
+  if (!leg.traded) return "امروز معامله نشده";
+  if (leg.quality === null) return "کیفیت داده نامشخص";
+  return isLegSubdued(leg) ? "معامله‌شده با کیفیت پایین" : "معامله‌شده با کیفیت مناسب";
+}
+
+function legStatusDot(leg: OptionLeg): string {
+  if (!leg.traded) return "bg-rule-strong";
+  return isLegSubdued(leg) ? "bg-warn" : "bg-up";
+}
+
+function qualityReason(leg: OptionLeg): string | undefined {
+  const reasons: string[] = [];
+  const quality = leg.quality;
+  if (!leg.traded) reasons.push("امروز معامله نشده؛ قیمت آخر ممکن است از نشست قبل مانده باشد");
+  if (quality === null && leg.traded) reasons.push("پرچم‌های کیفیت داده در پاسخ موجود نیستند");
+  if (quality?.no_price) reasons.push("هیچ قیمت قابل استفاده‌ای در داده نیست");
+  if (quality?.wide_spread) reasons.push("فاصلهٔ خرید و فروش زیاد است");
+  if (quality?.no_book) reasons.push("دفتر سفارش دوطرفه کامل نیست");
+  if (quality?.near_floor) reasons.push("قیمت در محدودهٔ کف هشدار کیفیت است");
+  if (quality?.price_not_mid) reasons.push("قیمت محاسبه از میانهٔ خرید و فروش نیست");
+  if (quality?.iv_quality === "none") reasons.push("نوسان ضمنی محاسبه نشده است");
+  if (quality?.iv_quality === "low" && reasons.length === 0) reasons.push("کیفیت نوسان ضمنی پایین است");
+  return reasons.length ? reasons.join("؛ ") : undefined;
+}
 
 interface Props {
   /** The chain to show; null while loading. */
@@ -376,12 +420,17 @@ function SideCells({
       {columns.map((column) => {
         const tint = leg.moneyness ? MONEY_TINT[leg.moneyness] : "bg-panel";
         const border = leg.moneyness ? MONEY_BORDER[leg.moneyness] : "border-rule/70";
+        const title = [column.title?.(leg), qualityReason(leg)]
+          .filter((part): part is string => Boolean(part))
+          .join("؛ ");
+        const subdued = isLegSubdued(leg);
         return (
           <td
             key={`${side}-${column.key}`}
-            title={column.title?.(leg)}
+            title={title || undefined}
             className={cn(
-              "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums text-ink transition-all duration-100",
+              "whitespace-nowrap border-b px-2 py-2 text-center tabular-nums transition-all duration-100",
+              subdued ? "text-ink-soft opacity-70" : "font-semibold text-ink",
               COLUMN_WIDTH[column.key],
               tint,
               border,
@@ -422,9 +471,11 @@ function SpotRow({
 
 function Legend() {
   const items = [
-    { label: "در سود (ITM)", swatch: "bg-itm ring-itm-strong" },
-    { label: "سر به سر (ATM)", swatch: "bg-atm ring-atm-strong" },
-    { label: "در زیان (OTM)", swatch: "bg-otm ring-otm-strong" },
+    { label: "در سود (ITM)", swatch: "bg-itm ring-itm-strong", status: false },
+    { label: "سر به سر (ATM)", swatch: "bg-atm ring-atm-strong", status: false },
+    { label: "در زیان (OTM)", swatch: "bg-otm ring-otm-strong", status: false },
+    { label: "معامله‌شده و معتبر", swatch: "bg-up", status: true },
+    { label: "معامله‌نشده یا کیفیت پایین", swatch: "bg-rule-strong", status: true },
   ];
   return (
     <ul
@@ -436,7 +487,8 @@ function Legend() {
           <span
             aria-hidden
             className={cn(
-              "inline-block h-3.5 w-5 rounded-sm ring-1 ring-inset",
+              "inline-block ring-1 ring-inset",
+              item.status ? "h-2.5 w-2.5 rounded-full" : "h-3.5 w-5 rounded-sm",
               item.swatch,
             )}
           />

@@ -93,7 +93,10 @@ export function useOptionChain(underlying: string | null, expiry: string | null)
 
     const connect = () => {
       if (cancelled) return;
-      const url = `${WS_URL}/ws/option-chain/${encodeURIComponent(underlying)}?expiry=${encodeURIComponent(expiry)}`;
+      const socketPath = `/ws/option-chain/${encodeURIComponent(underlying)}?expiry=${encodeURIComponent(expiry)}`;
+      const url = WS_URL
+        ? `${WS_URL}${socketPath}`
+        : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${socketPath}`;
       socket = new WebSocket(url);
       socket.onopen = () => {
         attempts = 0;
