@@ -132,7 +132,7 @@ class MarketService:
             except Exception as exc:  # noqa: BLE001 - keep polling whatever happens
                 self._last_error = f"{type(exc).__name__}: {exc}"
                 log.warning("poll failed: %s", self._last_error)
-            await asyncio.sleep(max(0.2, interval - (time.monotonic() - started)))
+            await asyncio.sleep(max(self.settings.min_sleep_seconds, interval - (time.monotonic() - started)))
 
     # -- one poll -----------------------------------------------------------------
     async def ingest(self, snapshot: MarketSnapshot) -> BuiltMarket:
@@ -273,7 +273,7 @@ class MarketService:
         if age is None:
             state = "starting"
         else:
-            state = "stale" if age > max(30.0, 6 * self.settings.poll_interval) else "ok"
+            state = "stale" if age > max(self.settings.stale_threshold_seconds, 6 * self.settings.poll_interval) else "ok"
         reference = self._last_change if self._last_change is not None else self._first_poll
         # without an observed change this is a lower bound: "at least this long since the first poll"
         unchanged = None if reference is None else round(time.monotonic() - reference, 1)

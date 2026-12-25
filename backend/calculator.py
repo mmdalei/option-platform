@@ -30,6 +30,7 @@ Side = Literal["long", "short"]
 _SQRT2 = math.sqrt(2.0)
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
 
+# IV search bracket for the implied-volatility solver; changing this range alters IV behavior.
 IV_MIN = 1e-4  # 0.01 %  - lower end of the IV search bracket
 IV_MAX = 5.0   # 500 %   - upper end of the IV search bracket
 
